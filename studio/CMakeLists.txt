@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Resolve Microsoft.Web.WebView2 NuGet package downloaded by build.ps1
-set(WEBVIEW2_PKG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/packages/Microsoft.Web.WebView2" CACHE PATH "WebView2 NuGet package directory")
+set(WEBVIEW2_PKG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview2" CACHE PATH "WebView2 NuGet package directory")
 set(WEBVIEW2_INCLUDE "${WEBVIEW2_PKG_DIR}/build/native/include")
 set(WEBVIEW2_LIB_DIR "${WEBVIEW2_PKG_DIR}/build/native/x64")
 

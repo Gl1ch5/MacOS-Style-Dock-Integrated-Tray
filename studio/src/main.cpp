@@ -210,7 +210,7 @@ std::string LoadEmbeddedHtml() {
         std::string s = ReadTextFile(devHtml);
         if (!s.empty()) return s;
     }
-    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_STUDIO_HTML), RT_RCDATA);
+    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_HTML_INDEX), RT_RCDATA);
     if (!res) return {};
     HGLOBAL mem = LoadResource(nullptr, res);
     if (!mem) return {};
