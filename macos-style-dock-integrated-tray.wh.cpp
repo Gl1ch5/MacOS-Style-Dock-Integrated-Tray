@@ -16173,7 +16173,7 @@ void ParseFlatJsonInto(std::string const& json, std::unordered_map<std::string, 
 void LoadDiskOverrides() {
     std::wstring path = GetConfigPath();
     if (path.empty()) return;
-    std::ifstream in(path, std::ios::binary);
+    std::ifstream in(path.c_str(), std::ios::binary);
     if (!in) return;
     std::ostringstream ss;
     ss << in.rdbuf();
@@ -16196,7 +16196,7 @@ void SaveDiskOverridesLocked() {
     ss << "}";
     std::wstring tmp = path + L".tmp";
     {
-        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        std::ofstream out(tmp.c_str(), std::ios::binary | std::ios::trunc);
         if (!out) return;
         std::string s = ss.str();
         out.write(s.data(), (std::streamsize)s.size());
