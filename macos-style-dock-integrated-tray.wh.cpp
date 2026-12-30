@@ -2,7 +2,7 @@
 // @id              macos-style-dock
 // @name            MacOS Style Dock
 // @description     Turns the Windows 11 taskbar into a macOS-style dock with magnifying icons, integrated system tray, and macOS-style clock
-// @version         1.2.7-tray
+// @version         1.2.8-studio
 // @author          Zach Vaughn
 // @github          https://github.com/zachvdev
 // @include         explorer.exe
@@ -1083,7 +1083,10 @@ ALTaleX's OpenGlass) showed how a taskbar can be given real refraction.
 #include <cmath>
 #include <cstdlib>
 #include <cwctype>
+#include <fstream>
 #include <functional>
+#include <sstream>
+#include <thread>
 #include <iterator>
 #include <limits>
 #include <list>
@@ -1274,6 +1277,7 @@ struct Settings {
     Show tray;
     ClockStyle clockStyle;
     bool trayDivider;
+    bool showSettingsTrayIcon;
     bool trayHideLanguage;
     bool trayHideNetwork;
     bool trayHideVolume;
@@ -1414,6 +1418,11 @@ Look LookSetting(std::wstring const& group) {
 }
 
 void ComputeSizes();
+namespace Studio {
+void ApplyJsonOverrides();
+void ShowDockContextMenu(wux::FrameworkElement const& anchor);
+void SyncTrayIcon();
+}
 
 void LoadSettings() {
     auto& s = g_settings;
@@ -1545,6 +1554,7 @@ void LoadSettings() {
     s.clockStyle = (ClockStyle)ChoiceSetting(L"trayClock.style",
                                              {L"stacked", L"inline", L"stock"}, 0);
     s.trayDivider = Wh_GetIntSetting(L"trayClock.divider") != 0;
+    s.showSettingsTrayIcon = true;
     s.trayHideLanguage = Wh_GetIntSetting(L"trayClock.hideLanguage") != 0;
     s.trayHideNetwork = Wh_GetIntSetting(L"trayClock.hideNetwork") != 0;
     s.trayHideVolume = Wh_GetIntSetting(L"trayClock.hideVolume") != 0;
@@ -1587,6 +1597,7 @@ void LoadSettings() {
             edge.color[0] = edge.color[1] = edge.color[2] = defaultLevels[i];
         }
     }
+    Studio::ApplyJsonOverrides();
     g_settingsVersion++;
 
     ComputeSizes();
@@ -3513,6 +3524,8 @@ struct Plate {
     wuxc::Border trayDivider{nullptr};      // before the integrated system tray
     wux::UIElement::Tapped_revoker trashTapped;
     wux::UIElement::RightTapped_revoker trashRightTapped;
+    wux::UIElement::RightTapped_revoker trayDividerRightTapped;
+    wux::UIElement::RightTapped_revoker plateRightTapped;
     wux::UIElement::DragEnter_revoker trashDragEnter;
     wux::UIElement::DragOver_revoker trashDragOver;
     wux::UIElement::Drop_revoker trashDrop;
@@ -7179,7 +7192,26 @@ void MeasurePlate(Plate& p) {
         if (g_settings.trayDivider) {
             if (!p.trayDivider) {
                 p.trayDivider = AddDivider(panel, row);
-                if (p.trayDivider) p.trayDivider.Background(wuxm::SolidColorBrush(p.dividerColor));
+                if (p.trayDivider) {
+                    p.trayDivider.Background(wuxm::SolidColorBrush(p.dividerColor));
+                    p.trayDivider.IsHitTestVisible(true);
+                    p.trayDividerRightTapped = p.trayDivider.RightTapped(
+                        winrt::auto_revoke,
+                        [anchor = winrt::make_weak(p.trayDivider)](
+                            wf::IInspectable const&, wuxi::RightTappedRoutedEventArgs const& e) {
+                            e.Handled(true);
+                            if (auto el = anchor.get()) Try([&] { Studio::ShowDockContextMenu(el); });
+                        });
+                }
+            }
+            if (p.surface.root && !p.plateRightTapped) {
+                p.plateRightTapped = p.surface.root.RightTapped(
+                    winrt::auto_revoke,
+                    [anchor = winrt::make_weak(p.surface.root)](
+                        wf::IInspectable const&, wuxi::RightTappedRoutedEventArgs const& e) {
+                        e.Handled(true);
+                        if (auto el = anchor.get()) Try([&] { Studio::ShowDockContextMenu(el); });
+                    });
             }
             if (p.trayDivider) {
                 float divX = contentRight + g_size.dividerLeft;
@@ -16054,6 +16086,553 @@ void AfterUninitHost() {
 
 }  // namespace Menus
 
+
+// =============================================================================
+// MACOS DOCK STUDIO — LIVE NAMED PIPE IPC, CONTEXT MENU & TRAY ICON
+// =============================================================================
+
+namespace Studio {
+
+constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\MacOSDockIPC";
+constexpr UINT kTrayCallbackMsg = WM_APP + 0x51;
+constexpr UINT kTrayIconId = 0xD0C5;
+constexpr UINT kMenuOpenStudio = 1001;
+constexpr UINT kMenuToggleClock = 1002;
+constexpr UINT kMenuToggleSmartFill = 1003;
+constexpr UINT kMenuHideTrayIcon = 1004;
+
+std::mutex g_jsonMutex;
+std::unordered_map<std::string, int> g_overrides;
+std::atomic<bool> g_running{false};
+HANDLE g_stopEvent = nullptr;
+std::thread g_pipeThread;
+std::thread g_trayThread;
+std::atomic<HWND> g_trayHwnd{nullptr};
+
+std::wstring GetStudioDir() {
+    PWSTR local = nullptr;
+    std::wstring dir;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) {
+        dir = std::wstring(local) + L"\\MacOSDock";
+        CoTaskMemFree(local);
+        CreateDirectoryW(dir.c_str(), nullptr);
+    }
+    return dir;
+}
+
+std::wstring GetConfigPath() {
+    std::wstring d = GetStudioDir();
+    return d.empty() ? L"" : (d + L"\\config.json");
+}
+
+std::wstring GetStudioExePath() {
+    std::wstring d = GetStudioDir();
+    return d.empty() ? L"" : (d + L"\\dock-settings.exe");
+}
+
+void LaunchStudio() {
+    std::wstring exe = GetStudioExePath();
+    if (exe.empty() || GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        Wh_Log(L"MacOS Dock Studio not found at %s", exe.c_str());
+        return;
+    }
+    ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr, GetStudioDir().c_str(), SW_SHOWNORMAL);
+}
+
+// Minimal flat JSON parser for {"key": 123, "flag": true}
+void ParseFlatJsonInto(std::string const& json, std::unordered_map<std::string, int>& out) {
+    size_t i = 0, n = json.size();
+    while (i < n) {
+        size_t q1 = json.find('"', i);
+        if (q1 == std::string::npos) break;
+        size_t q2 = json.find('"', q1 + 1);
+        if (q2 == std::string::npos) break;
+        std::string key = json.substr(q1 + 1, q2 - q1 - 1);
+        size_t colon = json.find(':', q2 + 1);
+        if (colon == std::string::npos) break;
+        size_t v = colon + 1;
+        while (v < n && (json[v] == ' ' || json[v] == '\t' || json[v] == '\r' || json[v] == '\n')) v++;
+        if (v >= n) break;
+        if (json.compare(v, 4, "true") == 0) {
+            out[key] = 1;
+            i = v + 4;
+        } else if (json.compare(v, 5, "false") == 0) {
+            out[key] = 0;
+            i = v + 5;
+        } else if (json[v] == '-' || (json[v] >= '0' && json[v] <= '9')) {
+            char* endp = nullptr;
+            long val = std::strtol(json.c_str() + v, &endp, 10);
+            out[key] = (int)val;
+            i = (size_t)(endp - json.c_str());
+        } else {
+            i = v + 1;
+        }
+    }
+}
+
+void LoadDiskOverrides() {
+    std::wstring path = GetConfigPath();
+    if (path.empty()) return;
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return;
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    std::lock_guard<std::mutex> lock(g_jsonMutex);
+    g_overrides.clear();
+    ParseFlatJsonInto(ss.str(), g_overrides);
+}
+
+void SaveDiskOverridesLocked() {
+    std::wstring path = GetConfigPath();
+    if (path.empty()) return;
+    std::ostringstream ss;
+    ss << "{";
+    bool first = true;
+    for (auto const& [k, v] : g_overrides) {
+        if (!first) ss << ",";
+        first = false;
+        ss << "\"" << k << "\":" << v;
+    }
+    ss << "}";
+    std::wstring tmp = path + L".tmp";
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return;
+        std::string s = ss.str();
+        out.write(s.data(), (std::streamsize)s.size());
+    }
+    MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+
+void ApplyJsonOverrides() {
+    std::lock_guard<std::mutex> lock(g_jsonMutex);
+    auto& s = g_settings;
+    auto getInt = [&](const char* k, int lo, int hi, int& dst) {
+        auto it = g_overrides.find(k);
+        if (it != g_overrides.end()) dst = std::clamp(it->second, lo, hi);
+    };
+    auto getBool = [&](const char* k, bool& dst) {
+        auto it = g_overrides.find(k);
+        if (it != g_overrides.end()) dst = (it->second != 0);
+    };
+
+    getInt("size", 0, 100, s.size);
+    getInt("paddingH", 0, 20, s.paddingH);
+    getInt("paddingV", 0, 20, s.paddingV);
+    getInt("spacing", 0, 20, s.spacing);
+    if (auto it = g_overrides.find("magnification"); it != g_overrides.end()) {
+        s.scale = 1.0f + std::clamp(it->second, 0, 100) / 100.0f;
+    }
+    getInt("range", 0, 100, s.range);
+    getInt("animationMs", 0, 1000, s.animationMs);
+    if (auto it = g_overrides.find("autoHide"); it != g_overrides.end()) {
+        s.autoHide = (AutoHide)std::clamp(it->second, 0, 2);
+    }
+    if (auto it = g_overrides.find("dockBackground"); it != g_overrides.end()) {
+        s.dockLook.background = (Background)std::clamp(it->second, 0, 4);
+    }
+    getInt("dockOpacity", 0, 100, s.dockLook.opacity);
+    getInt("dockBlur", 0, 100, s.dockLook.blur);
+    getInt("dockBorderOpacity", 0, 100, s.dockLook.borderOpacity);
+    if (auto it = g_overrides.find("glassStyle"); it != g_overrides.end()) {
+        s.glassStyle = (GlassStyle)std::clamp(it->second, 0, 3);
+    }
+    if (auto it = g_overrides.find("glassDepth"); it != g_overrides.end()) {
+        s.glassDepth = (float)std::clamp(it->second, 2, 100);
+    }
+    if (auto it = g_overrides.find("glassStrength"); it != g_overrides.end()) {
+        s.glassStrength = std::clamp(it->second, 0, 150) / 100.0f;
+    }
+    getInt("glassBlur", 0, 100, s.glassBlur);
+    if (auto it = g_overrides.find("tray"); it != g_overrides.end()) {
+        s.tray = (Show)std::clamp(it->second, 0, 3);
+    }
+    if (auto it = g_overrides.find("clockStyle"); it != g_overrides.end()) {
+        s.clockStyle = (ClockStyle)std::clamp(it->second, 0, 2);
+    }
+    getBool("trayDivider", s.trayDivider);
+    getBool("showSettingsTrayIcon", s.showSettingsTrayIcon);
+    getBool("trayHideLanguage", s.trayHideLanguage);
+    getBool("trayHideNetwork", s.trayHideNetwork);
+    getBool("trayHideVolume", s.trayHideVolume);
+    getBool("trayHideMicrophone", s.trayHideMicrophone);
+    if (auto it = g_overrides.find("trayHiddenReveal"); it != g_overrides.end()) {
+        s.trayHiddenReveal = (TrayReveal)std::clamp(it->second, 0, 2);
+    }
+    getBool("squircleIcons", s.squircleIcons);
+    getBool("smartCircleFill", s.smartCircleFill);
+    getInt("tileVibrance", 0, 200, s.tileVibrance);
+    getInt("tileCornerRadius", 0, 50, s.tileCornerRadius);
+    getBool("recycleBin", s.recycleBin);
+    getBool("hideStart", s.hideStart);
+    getBool("explorerFirst", s.explorerFirst);
+    getBool("launchBounce", s.launchBounce);
+    if (auto it = g_overrides.find("indicators"); it != g_overrides.end()) {
+        s.indicators = (Indicators)std::clamp(it->second, 0, 3);
+    }
+    getBool("tooltips", s.tooltips);
+    getInt("tooltipFontSize", 8, 32, s.tooltipFontSize);
+    getInt("tooltipRadius", 0, 50, s.tooltipRadius);
+    getBool("tooltipTail", s.tooltipTail);
+    if (auto it = g_overrides.find("leftCorner"); it != g_overrides.end()) {
+        s.leftCorner = (LeftCorner)std::clamp(it->second, 0, 2);
+    }
+}
+
+std::string SerializeCurrentSettings() {
+    auto const& s = g_settings;
+    std::ostringstream ss;
+    ss << "{"
+       << "\"size\":" << s.size << ","
+       << "\"paddingH\":" << s.paddingH << ","
+       << "\"paddingV\":" << s.paddingV << ","
+       << "\"spacing\":" << s.spacing << ","
+       << "\"magnification\":" << (int)std::round((s.scale - 1.0f) * 100.0f) << ","
+       << "\"range\":" << s.range << ","
+       << "\"animationMs\":" << s.animationMs << ","
+       << "\"autoHide\":" << (int)s.autoHide << ","
+       << "\"dockBackground\":" << (int)s.dockLook.background << ","
+       << "\"dockOpacity\":" << s.dockLook.opacity << ","
+       << "\"dockBlur\":" << s.dockLook.blur << ","
+       << "\"dockBorderOpacity\":" << s.dockLook.borderOpacity << ","
+       << "\"glassStyle\":" << (int)s.glassStyle << ","
+       << "\"glassDepth\":" << (int)std::round(s.glassDepth) << ","
+       << "\"glassStrength\":" << (int)std::round(s.glassStrength * 100.0f) << ","
+       << "\"glassBlur\":" << s.glassBlur << ","
+       << "\"tray\":" << (int)s.tray << ","
+       << "\"clockStyle\":" << (int)s.clockStyle << ","
+       << "\"trayDivider\":" << (s.trayDivider ? "true" : "false") << ","
+       << "\"showSettingsTrayIcon\":" << (s.showSettingsTrayIcon ? "true" : "false") << ","
+       << "\"trayHideLanguage\":" << (s.trayHideLanguage ? "true" : "false") << ","
+       << "\"trayHideNetwork\":" << (s.trayHideNetwork ? "true" : "false") << ","
+       << "\"trayHideVolume\":" << (s.trayHideVolume ? "true" : "false") << ","
+       << "\"trayHideMicrophone\":" << (s.trayHideMicrophone ? "true" : "false") << ","
+       << "\"trayHiddenReveal\":" << (int)s.trayHiddenReveal << ","
+       << "\"squircleIcons\":" << (s.squircleIcons ? "true" : "false") << ","
+       << "\"smartCircleFill\":" << (s.smartCircleFill ? "true" : "false") << ","
+       << "\"tileVibrance\":" << s.tileVibrance << ","
+       << "\"tileCornerRadius\":" << s.tileCornerRadius << ","
+       << "\"recycleBin\":" << (s.recycleBin ? "true" : "false") << ","
+       << "\"hideStart\":" << (s.hideStart ? "true" : "false") << ","
+       << "\"explorerFirst\":" << (s.explorerFirst ? "true" : "false") << ","
+       << "\"launchBounce\":" << (s.launchBounce ? "true" : "false") << ","
+       << "\"indicators\":" << (int)s.indicators << ","
+       << "\"tooltips\":" << (s.tooltips ? "true" : "false") << ","
+       << "\"tooltipFontSize\":" << s.tooltipFontSize << ","
+       << "\"tooltipRadius\":" << s.tooltipRadius << ","
+       << "\"tooltipTail\":" << (s.tooltipTail ? "true" : "false") << ","
+       << "\"leftCorner\":" << (int)s.leftCorner
+       << "}";
+    return ss.str();
+}
+
+void ApplyLiveReload() {
+    int oldTaskbarHeight = g_taskbarHeight;
+    float oldIconLoadSize = g_size.iconLoadSize;
+    HWND tb = FindTaskbar();
+    bool ran = tb && RunFromWindowThread(tb, [](void*) {
+        Settings old = g_settings;
+        LoadSettings();
+        RecolorSquircles(old);
+        Try(RemovePlates);
+        Try(StopTrash);
+        Try([] { ClearTrayClocks(false); });
+        Try([] { ClearTrayDrawers(false); });
+        Try([] { RemoveTrayDecor(false); });
+        Try(ApplyTrayFrames);
+        g_row.clear();
+        g_rowParent = nullptr;
+        MarkPlatesDirty();
+        Try(UpdateGlass, L"Liquid Glass");
+    }, nullptr);
+    if (!ran) LoadSettings();
+    if (g_taskbarHeight != oldTaskbarHeight || g_size.iconLoadSize != oldIconLoadSize) {
+        ApplyTaskbarHeight();
+    }
+    ApplyMagnifyOverWindows();
+    SyncTrayIcon();
+}
+
+void ShowDockContextMenu(wux::FrameworkElement const& anchor) {
+    SuppressLabel();
+    wuxc::MenuFlyout menu;
+    auto add = [&](PCWSTR text, std::function<void()> action) {
+        wuxc::MenuFlyoutItem item;
+        item.Text(text);
+        item.Click([action = std::move(action)](wf::IInspectable const&, wux::RoutedEventArgs const&) {
+            action();
+        });
+        menu.Items().Append(item);
+    };
+    add(L"Настройки Dock…", [] { QueueShellJob(LaunchStudio); });
+    add(g_settings.clockStyle == ClockStyle::Stacked
+            ? L"Часы: переключить в строку"
+            : L"Часы: переключить в 2 строки",
+        [] {
+            {
+                std::lock_guard<std::mutex> lock(g_jsonMutex);
+                g_overrides["clockStyle"] =
+                    (g_settings.clockStyle == ClockStyle::Stacked) ? 1 : 0;
+                SaveDiskOverridesLocked();
+            }
+            ApplyLiveReload();
+        });
+    add(L"Перезагрузить макет", [] { ApplyLiveReload(); });
+    menu.Placement(wuxc::Primitives::FlyoutPlacementMode::Top);
+    menu.ShowAt(anchor);
+}
+
+// Programmatic crisp 16x16 monochrome dock icon for the system tray (zero .ico dependency).
+HICON CreateMonochromeDockIcon() {
+    constexpr int S = 16;
+    BITMAPV5HEADER bi{};
+    bi.bV5Size = sizeof(bi);
+    bi.bV5Width = S;
+    bi.bV5Height = -S;
+    bi.bV5Planes = 1;
+    bi.bV5BitCount = 32;
+    bi.bV5Compression = BI_BITFIELDS;
+    bi.bV5RedMask = 0x00FF0000;
+    bi.bV5GreenMask = 0x0000FF00;
+    bi.bV5BlueMask = 0x000000FF;
+    bi.bV5AlphaMask = 0xFF000000;
+
+    uint32_t* px = nullptr;
+    HDC hdc = GetDC(nullptr);
+    HBITMAP colorBmp = CreateDIBSection(hdc, (BITMAPINFO*)&bi, DIB_RGB_COLORS, (void**)&px, nullptr, 0);
+    ReleaseDC(nullptr, hdc);
+    if (!colorBmp || !px) return nullptr;
+
+    std::fill(px, px + S * S, 0x00000000u);
+    auto put = [&](int x, int y, uint32_t argb) {
+        if (x >= 0 && x < S && y >= 0 && y < S) px[y * S + x] = argb;
+    };
+    constexpr uint32_t fg = 0xFFF2F2F2u;
+    for (int x = 3; x <= 12; ++x) { put(x, 3, fg); put(x, 12, fg); }
+    for (int y = 4; y <= 11; ++y) { put(2, y, fg); put(13, y, fg); }
+    for (int x = 4; x <= 11; ++x) put(x, 10, fg);
+    put(5, 8, fg); put(8, 8, fg); put(11, 8, fg);
+
+    HBITMAP maskBmp = CreateBitmap(S, S, 1, 1, nullptr);
+    ICONINFO ii{};
+    ii.fIcon = TRUE;
+    ii.hbmColor = colorBmp;
+    ii.hbmMask = maskBmp;
+    HICON icon = CreateIconIndirect(&ii);
+    DeleteObject(colorBmp);
+    DeleteObject(maskBmp);
+    return icon;
+}
+
+void UpdateTrayIconVisibility(HWND hwnd, bool show) {
+    static HICON s_icon = nullptr;
+    static bool s_added = false;
+    if (show && !s_added) {
+        if (!s_icon) s_icon = CreateMonochromeDockIcon();
+        NOTIFYICONDATAW nid{};
+        nid.cbSize = sizeof(nid);
+        nid.hWnd = hwnd;
+        nid.uID = kTrayIconId;
+        nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+        nid.uCallbackMessage = kTrayCallbackMsg;
+        nid.hIcon = s_icon;
+        wcscpy_s(nid.szTip, L"MacOS Dock Studio");
+        s_added = Shell_NotifyIconW(NIM_ADD, &nid) != FALSE;
+    } else if (!show && s_added) {
+        NOTIFYICONDATAW nid{};
+        nid.cbSize = sizeof(nid);
+        nid.hWnd = hwnd;
+        nid.uID = kTrayIconId;
+        Shell_NotifyIconW(NIM_DELETE, &nid);
+        s_added = false;
+    }
+}
+
+void SyncTrayIcon() {
+    if (HWND h = g_trayHwnd.load()) {
+        PostMessageW(h, WM_APP + 0x52, g_settings.showSettingsTrayIcon ? 1 : 0, 0);
+    }
+}
+
+LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_APP + 0x52) {
+        UpdateTrayIconVisibility(hwnd, wParam != 0);
+        return 0;
+    }
+    if (msg == kTrayCallbackMsg) {
+        if (lParam == WM_LBUTTONUP || lParam == WM_LBUTTONDBLCLK) {
+            LaunchStudio();
+        } else if (lParam == WM_RBUTTONUP) {
+            POINT pt{};
+            GetCursorPos(&pt);
+            HMENU menu = CreatePopupMenu();
+            AppendMenuW(menu, MF_STRING, kMenuOpenStudio, L"Настройки Dock…");
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | (g_settings.clockStyle == ClockStyle::Stacked ? MF_CHECKED : 0),
+                        kMenuToggleClock, L"Двухстрочные часы");
+            AppendMenuW(menu, MF_STRING | (g_settings.smartCircleFill ? MF_CHECKED : 0),
+                        kMenuToggleSmartFill, L"Smart Circle Fill");
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING, kMenuHideTrayIcon, L"Скрыть иконку в трее");
+            SetForegroundWindow(hwnd);
+            UINT cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
+            DestroyMenu(menu);
+            if (cmd == kMenuOpenStudio) {
+                LaunchStudio();
+            } else if (cmd == kMenuToggleClock) {
+                {
+                    std::lock_guard<std::mutex> lock(g_jsonMutex);
+                    g_overrides["clockStyle"] = (g_settings.clockStyle == ClockStyle::Stacked) ? 1 : 0;
+                    SaveDiskOverridesLocked();
+                }
+                ApplyLiveReload();
+            } else if (cmd == kMenuToggleSmartFill) {
+                {
+                    std::lock_guard<std::mutex> lock(g_jsonMutex);
+                    g_overrides["smartCircleFill"] = g_settings.smartCircleFill ? 0 : 1;
+                    SaveDiskOverridesLocked();
+                }
+                ApplyLiveReload();
+            } else if (cmd == kMenuHideTrayIcon) {
+                {
+                    std::lock_guard<std::mutex> lock(g_jsonMutex);
+                    g_overrides["showSettingsTrayIcon"] = 0;
+                    SaveDiskOverridesLocked();
+                }
+                ApplyLiveReload();
+            }
+        }
+        return 0;
+    }
+    if (msg == WM_DESTROY) {
+        UpdateTrayIconVisibility(hwnd, false);
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void TrayThreadLoop() {
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = TrayWndProc;
+    wc.hInstance = ModuleInstance();
+    wc.lpszClassName = L"MacOSDockStudioTrayHost";
+    RegisterClassW(&wc);
+
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    g_trayHwnd.store(hwnd);
+    if (hwnd) {
+        UpdateTrayIconVisibility(hwnd, g_settings.showSettingsTrayIcon);
+        MSG msg{};
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    g_trayHwnd.store(nullptr);
+    UnregisterClassW(wc.lpszClassName, wc.hInstance);
+}
+
+void PipeServerLoop() {
+    while (g_running.load()) {
+        HANDLE pipe = CreateNamedPipeW(
+            kPipeName,
+            PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+            4, 16384, 16384, 0, nullptr);
+        if (pipe == INVALID_HANDLE_VALUE) {
+            Sleep(250);
+            continue;
+        }
+
+        OVERLAPPED ov{};
+        ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        BOOL connected = ConnectNamedPipe(pipe, &ov);
+        if (!connected) {
+            DWORD err = GetLastError();
+            if (err == ERROR_IO_PENDING) {
+                HANDLE waits[2] = {g_stopEvent, ov.hEvent};
+                DWORD res = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+                if (res == WAIT_OBJECT_0) {
+                    CancelIoEx(pipe, &ov);
+                    CloseHandle(ov.hEvent);
+                    CloseHandle(pipe);
+                    break;
+                }
+                connected = (res == WAIT_OBJECT_0 + 1);
+            } else if (err == ERROR_PIPE_CONNECTED) {
+                connected = TRUE;
+            }
+        }
+        CloseHandle(ov.hEvent);
+
+        if (connected && g_running.load()) {
+            char buf[8192];
+            DWORD read = 0;
+            if (ReadFile(pipe, buf, sizeof(buf) - 1, &read, nullptr) && read > 0) {
+                buf[read] = '\0';
+                std::string req(buf, read);
+                while (!req.empty() && (req.back() == '\n' || req.back() == '\r')) req.pop_back();
+
+                std::string resp = "{\"ok\":true}";
+                if (req == "PING") {
+                    resp = "{\"ok\":true,\"version\":\"1.2.8-studio\"}";
+                } else if (req == "GET") {
+                    resp = SerializeCurrentSettings();
+                } else if (req.rfind("PATCH ", 0) == 0) {
+                    std::string patchJson = req.substr(6);
+                    {
+                        std::lock_guard<std::mutex> lock(g_jsonMutex);
+                        ParseFlatJsonInto(patchJson, g_overrides);
+                        SaveDiskOverridesLocked();
+                    }
+                    ApplyLiveReload();
+                    resp = "{\"ok\":true}";
+                } else if (req == "RESET") {
+                    {
+                        std::lock_guard<std::mutex> lock(g_jsonMutex);
+                        g_overrides.clear();
+                    }
+                    DeleteFileW(GetConfigPath().c_str());
+                    ApplyLiveReload();
+                    resp = "{\"ok\":true}";
+                } else if (req == "RELOAD") {
+                    ApplyLiveReload();
+                    resp = "{\"ok\":true}";
+                }
+                resp.push_back('\n');
+                DWORD written = 0;
+                WriteFile(pipe, resp.data(), (DWORD)resp.size(), &written, nullptr);
+                FlushFileBuffers(pipe);
+            }
+            DisconnectNamedPipe(pipe);
+        }
+        CloseHandle(pipe);
+    }
+}
+
+void Start() {
+    LoadDiskOverrides();
+    if (g_running.exchange(true)) return;
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_pipeThread = std::thread(PipeServerLoop);
+    g_trayThread = std::thread(TrayThreadLoop);
+}
+
+void Stop() {
+    if (!g_running.exchange(false)) return;
+    if (g_stopEvent) SetEvent(g_stopEvent);
+    if (HWND h = g_trayHwnd.load()) PostMessageW(h, WM_CLOSE, 0, 0);
+    if (g_pipeThread.joinable()) g_pipeThread.join();
+    if (g_trayThread.joinable()) g_trayThread.join();
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
+}
+
+}  // namespace Studio
+
 // =============================================================================
 // WINDHAWK ENTRY POINTS
 // =============================================================================
@@ -16063,6 +16642,7 @@ BOOL Wh_ModInit() {
     Menus::g_host = Menus::CurrentHost();
     if (Menus::g_host != Menus::Host::Explorer) return Menus::InitHost();
 
+    Studio::Start();
     LoadSettings();
     Menus::LoadMenuSettings();
     g_managingAutoHide = Wh_GetIntValue(UserValueName(L"managingAutoHide").c_str(), 0);
@@ -16116,6 +16696,7 @@ void Wh_ModAfterInit() {
 // normal height and icon size.
 void Wh_ModBeforeUninit() {
     g_unloading = true;
+    if (Menus::g_host == Menus::Host::Explorer) Studio::Stop();
     if (Menus::g_host != Menus::Host::Explorer) {
         Menus::UninitHost();
         return;
