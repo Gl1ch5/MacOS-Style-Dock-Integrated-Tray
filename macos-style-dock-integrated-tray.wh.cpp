@@ -1420,6 +1420,7 @@ Look LookSetting(std::wstring const& group) {
 void ComputeSizes();
 namespace Studio {
 void ApplyJsonOverrides();
+void LaunchStudio();
 void ShowDockContextMenu(wux::FrameworkElement const& anchor);
 void SyncTrayIcon();
 }
@@ -3522,10 +3523,16 @@ struct Plate {
     wuxc::Border trashMenuAnchor{nullptr};  // at the taskbar's top edge, where jump lists open
     wuxc::Border divider{nullptr};          // none without "Divider Before the Recycle Bin"
     wuxc::Border trayDivider{nullptr};      // before the integrated system tray
+    wuxc::Border studioBtn{nullptr};        // monochrome Dock Studio button in integrated tray
     wux::UIElement::Tapped_revoker trashTapped;
     wux::UIElement::RightTapped_revoker trashRightTapped;
     wux::UIElement::RightTapped_revoker trayDividerRightTapped;
     wux::UIElement::RightTapped_revoker plateRightTapped;
+    wux::UIElement::Tapped_revoker studioBtnTapped;
+    wux::UIElement::RightTapped_revoker studioBtnRightTapped;
+    wux::UIElement::PointerEntered_revoker studioBtnEntered;
+    wux::UIElement::PointerExited_revoker studioBtnExited;
+    wux::UIElement::RightTapped_revoker panelRightTapped;
     wux::UIElement::DragEnter_revoker trashDragEnter;
     wux::UIElement::DragOver_revoker trashDragOver;
     wux::UIElement::Drop_revoker trashDrop;
@@ -3557,7 +3564,7 @@ struct Plate {
 [[clang::no_destroy]] std::optional<std::list<Plate>> g_plates{std::in_place};
 
 std::vector<wux::UIElement> PlateParts(Plate const& p) {
-    std::vector<wux::UIElement> parts{p.surface.root, p.trash, p.divider, p.trayDivider};
+    std::vector<wux::UIElement> parts{p.surface.root, p.trash, p.divider, p.trayDivider, p.studioBtn};
     for (auto& d : p.dividers) parts.push_back(d.element);
     return parts;
 }
@@ -6089,6 +6096,9 @@ void ShowTrashMenu(wux::FrameworkElement const& anchor) {
     add(L"Open", true, OpenRecycleBin);
     add(HasTrashIcon() ? L"Empty Trash" : L"Empty Recycle Bin", g_trashFull != 0,
         [] { QueueShellJob(EmptyRecycleBin); });
+    wuxc::MenuFlyoutSeparator sep;
+    menu.Items().Append(sep);
+    add(L"Настройки Dock…", true, [] { QueueShellJob(Studio::LaunchStudio); });
     menu.Placement(wuxc::Primitives::FlyoutPlacementMode::Top);
     menu.Opened([trash = winrt::make_weak(wuxm::VisualTreeHelper::GetParent(anchor)
                                               .as<wux::UIElement>())](auto&&, auto&&) {
@@ -7204,11 +7214,13 @@ void MeasurePlate(Plate& p) {
                         });
                 }
             }
-            if (p.surface.root && !p.plateRightTapped) {
-                p.plateRightTapped = p.surface.root.RightTapped(
+            if (!p.panelRightTapped) {
+                p.panelRightTapped = panel.RightTapped(
                     winrt::auto_revoke,
-                    [anchor = winrt::make_weak(p.surface.root)](
+                    [anchor = winrt::make_weak(p.trayDivider ? p.trayDivider.as<wux::FrameworkElement>()
+                                                             : panel.as<wux::FrameworkElement>())](
                         wf::IInspectable const&, wuxi::RightTappedRoutedEventArgs const& e) {
+                        if (e.Handled()) return;
                         e.Handled(true);
                         if (auto el = anchor.get()) Try([&] { Studio::ShowDockContextMenu(el); });
                     });
@@ -7225,9 +7237,78 @@ void MeasurePlate(Plate& p) {
         } else if (p.trayDivider && p.trayDivider.Visibility() != Visibility::Collapsed) {
             p.trayDivider.Visibility(Visibility::Collapsed);
         }
+        if (g_settings.showSettingsTrayIcon) {
+            if (!p.studioBtn) {
+                wuxc::Border btn;
+                btn.Width(26.0);
+                btn.Height(26.0);
+                btn.CornerRadius({8.0, 8.0, 8.0, 8.0});
+                btn.Background(wuxm::SolidColorBrush({0, 0, 0, 0}));
+                btn.HorizontalAlignment(wux::HorizontalAlignment::Left);
+                btn.VerticalAlignment(wux::VerticalAlignment::Top);
+                btn.IsHitTestVisible(true);
+                wuxc::Canvas::SetZIndex(btn, 110);
+
+                wuxc::TextBlock glyph;
+                glyph.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+                glyph.Text(L"\uE713");
+                glyph.FontSize(14.0);
+                glyph.Foreground(wuxm::SolidColorBrush({235, 242, 242, 242}));
+                glyph.HorizontalAlignment(wux::HorizontalAlignment::Center);
+                glyph.VerticalAlignment(wux::VerticalAlignment::Center);
+                glyph.IsHitTestVisible(false);
+                btn.Child(glyph);
+
+                auto children = panel.Children();
+                children.Append(btn);
+                p.studioBtn = btn;
+
+                p.studioBtnEntered = btn.PointerEntered(
+                    winrt::auto_revoke,
+                    [w = winrt::make_weak(btn)](wf::IInspectable const&, wuxi::PointerRoutedEventArgs const&) {
+                        if (auto b = w.get()) b.Background(wuxm::SolidColorBrush({36, 255, 255, 255}));
+                    });
+                p.studioBtnExited = btn.PointerExited(
+                    winrt::auto_revoke,
+                    [w = winrt::make_weak(btn)](wf::IInspectable const&, wuxi::PointerRoutedEventArgs const&) {
+                        if (auto b = w.get()) b.Background(wuxm::SolidColorBrush({0, 0, 0, 0}));
+                    });
+                p.studioBtnTapped = btn.Tapped(
+                    winrt::auto_revoke,
+                    [](wf::IInspectable const&, wuxi::TappedRoutedEventArgs const& e) {
+                        e.Handled(true);
+                        QueueShellJob(Studio::LaunchStudio);
+                    });
+                p.studioBtnRightTapped = btn.RightTapped(
+                    winrt::auto_revoke,
+                    [anchor = winrt::make_weak(btn)](
+                        wf::IInspectable const&, wuxi::RightTappedRoutedEventArgs const& e) {
+                        e.Handled(true);
+                        if (auto el = anchor.get()) Try([&] { Studio::ShowDockContextMenu(el); });
+                    });
+            }
+            if (p.studioBtn) {
+                float sepOffset = g_settings.trayDivider
+                    ? (g_size.dividerLeft + 7.0f)
+                    : (g_size.gap * 0.6f);
+                float btnX = contentRight + sepOffset;
+                float btnY = p.top + (g_size.dockHeight - 26.0f) / 2.0f;
+                p.studioBtn.Margin({btnX, btnY, 0, 0});
+                if (p.studioBtn.Visibility() != Visibility::Visible) {
+                    p.studioBtn.Visibility(Visibility::Visible);
+                }
+            }
+        } else if (p.studioBtn && p.studioBtn.Visibility() != Visibility::Collapsed) {
+            p.studioBtn.Visibility(Visibility::Collapsed);
+        }
         p.baseWidth += integratedSpace;
-    } else if (p.trayDivider && p.trayDivider.Visibility() != Visibility::Collapsed) {
-        p.trayDivider.Visibility(Visibility::Collapsed);
+    } else {
+        if (p.trayDivider && p.trayDivider.Visibility() != Visibility::Collapsed) {
+            p.trayDivider.Visibility(Visibility::Collapsed);
+        }
+        if (p.studioBtn && p.studioBtn.Visibility() != Visibility::Collapsed) {
+            p.studioBtn.Visibility(Visibility::Collapsed);
+        }
     }
 
     // Whatever layout moved slides there (see Sliding), apps moving aside for
@@ -10949,7 +11030,8 @@ float IntegratedTraySpace(Plate const& p) {
     float sep = g_settings.trayDivider
         ? (g_size.dividerLeft + kIntegratedTrayDividerGap)
         : (g_size.gap * 0.6f);
-    return std::max(0.0f, sep + w + kIntegratedTrayPadRight);
+    float studioW = g_settings.showSettingsTrayIcon ? 30.0f : 0.0f;
+    return std::max(0.0f, sep + studioW + w + kIntegratedTrayPadRight);
 }
 
 void PositionIntegratedTray(Plate const& p) {
@@ -10970,9 +11052,12 @@ void PositionIntegratedTray(Plate const& p) {
     float plateCenterY = (plateOrigin.Y - p.hideY) + p.top + g_size.dockHeight / 2.0f;
 
     // Keep the divider before the tray glued to the moving right edge during magnification.
+    float extraRight = (p.left + p.width) - (p.baseLeft + p.baseWidth);
     if (p.trayDivider && g_settings.trayDivider) {
-        float extraRight = (p.left + p.width) - (p.baseLeft + p.baseWidth);
         SetTranslation(p.trayDivider, std::round(extraRight), 0);
+    }
+    if (p.studioBtn && g_settings.showSettingsTrayIcon) {
+        SetTranslation(p.studioBtn, std::round(extraRight), 0);
     }
 
     for (auto& t : *g_trayFrames) {
