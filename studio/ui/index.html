@@ -1240,8 +1240,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 
 .dock-sim {
-  max-width: calc(100% - 24px);
-  overflow: hidden;
+  transform-origin: center bottom;
+  flex-shrink: 0;
 }
 .lang-toggle {
   display: grid;
@@ -1382,7 +1382,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
           <line x1="7" y1="16" x2="17" y2="16"/>
         </svg>
         <span>MacOS Dock Studio</span>
-        <span class="brand-ver">1.3.1</span>
+        <span class="brand-ver">1.3.2</span>
       </div>
       <div class="conn-pill" id="connPill">
         <span class="conn-dot"></span>
@@ -3160,6 +3160,24 @@ syncControlsFromState = function() {
 const EN_MAP = {
   // Nav & Titlebar
   'Геометрия': 'Geometry',
+  'Геометрия и поведение': 'Geometry & Behavior',
+  'Размеры и отступы': 'Dimensions & Spacing',
+  'Базовый масштаб дока (0–100%)': 'Base dock scale (0–100%)',
+  'Отступ от краёв подложки слева и справа': 'Padding from left and right dock edges',
+  'Отступ от верхнего и нижнего края подложки': 'Padding from top and bottom dock edges',
+  'Расстояние между соседними приложениями': 'Space between neighboring apps',
+  'Сила увеличения при наведении': 'Hover magnification strength',
+  'Масштаб активной иконки под курсором': 'Zoom scale of the icon under cursor',
+  'Радиус волны увеличения': 'Magnification wave radius',
+  'Скорость анимации': 'Animation speed',
+  'Длительность переходов макета': 'Layout transition duration',
+  'Гибридный режим скрывает док только при перекрытии окном': 'Hybrid mode hides the dock only when overlapped by a window',
+  'Подложка дока': 'Dock Backdrop',
+  'Базовый тон подложки дока': 'Base tone of the dock backdrop',
+  'Режим преломления граней': 'Edge refraction mode',
+  'Глубина стеклянной кромки': 'Glass rim depth',
+  'Размытие Liquid Glass': 'Liquid Glass blur',
+  'Непрозрачность рамки': 'Border opacity',
   'Стекло и цвет': 'Glass & Color',
   'Трей и часы': 'Tray & Clock',
   'Иконки': 'Icons',
@@ -3333,12 +3351,20 @@ const EN_MAP = {
   'Зарезервированный слот под будущие утилиты (кастомные хоткеи, быстрый переключатель звука и т.д.).': 'Reserved slot for future utilities (custom hotkeys, quick audio switcher, etc.).'
 };
 
-let currentLang = localStorage.getItem('dockStudioLang') || 'ru';
+function safeGetLang() {
+  try { return window.localStorage ? (window.localStorage.getItem('dockStudioLang') || 'ru') : 'ru'; }
+  catch (e) { return 'ru'; }
+}
+function safeSaveLang(lang) {
+  try { if (window.localStorage) window.localStorage.setItem('dockStudioLang', lang); }
+  catch (e) {}
+}
+var currentLang = safeGetLang();
 const textOrigMap = new WeakMap();
 
 function applyLanguage(lang) {
   currentLang = (lang === 'en') ? 'en' : 'ru';
-  localStorage.setItem('dockStudioLang', currentLang);
+  safeSaveLang(currentLang);
   document.documentElement.lang = currentLang;
 
   document.querySelectorAll('.lang-btn').forEach(b => {
@@ -3381,7 +3407,30 @@ document.querySelectorAll('.lang-btn').forEach(btn => {
 });
 
 // Initialize language & module cards on load
+
+function fitPreviewDock() {
+  const vp = document.getElementById('previewViewport');
+  const sim = document.getElementById('dockSim');
+  if (!vp || !sim) return;
+  sim.style.transform = 'none';
+  const avail = vp.clientWidth - 28;
+  const need = sim.scrollWidth;
+  if (need > avail && avail > 120) {
+    const s = Math.max(0.55, avail / need);
+    sim.style.transform = `scale(${s.toFixed(3)})`;
+  }
+}
+window.addEventListener('resize', fitPreviewDock);
+
+if (typeof renderPreview === 'function') {
+  const _origRenderPreview = renderPreview;
+  renderPreview = function() {
+    _origRenderPreview();
+    fitPreviewDock();
+  };
+}
 applyLanguage(currentLang);
+fitPreviewDock();
 
 </script>
 </body>

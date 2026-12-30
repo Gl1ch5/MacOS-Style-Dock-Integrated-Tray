@@ -2,7 +2,7 @@
 // @id              macos-style-dock
 // @name            MacOS Style Dock
 // @description     Turns the Windows 11 taskbar into a macOS-style dock with magnifying icons, integrated system tray, and macOS-style clock
-// @version         1.3.1-studio
+// @version         1.3.2-studio
 // @author          Zach Vaughn
 // @github          https://github.com/zachvdev
 // @include         explorer.exe
@@ -11680,7 +11680,7 @@ float ActivePillWidth() {
 float ActiveBlockSpace() {
     float pw = ActivePillWidth();
     if (pw <= 0.0f) return 0.0f;
-    return g_size.dividerLeft + 6.0f + pw + 4.0f;
+    return g_size.dividerLeft + 8.0f + pw + 12.0f;
 }
 
 }  // namespace DockMedia
@@ -11711,7 +11711,13 @@ void UpdatePlateMediaWidget(Plate& p, wuxc::Panel const& panel,
             p.mediaDivider.Visibility(Visibility::Visible);
     }
 
-    if (!p.mediaPill || p.mediaBuiltStyle != g_settings.mediaStyle) {
+    // Automatically switch to compact mode when available width is too narrow for cover + text + 3 buttons
+    int effectiveStyle = g_settings.mediaStyle;
+    if (effectiveStyle == 0 && pillW < 138.0f) {
+        effectiveStyle = (pillW >= 90.0f) ? 2 : 1;
+    }
+
+    if (!p.mediaPill || p.mediaBuiltStyle != effectiveStyle) {
         if (p.mediaPill) {
             auto children = panel.Children();
             uint32_t idx = 0;
@@ -11728,7 +11734,7 @@ void UpdatePlateMediaWidget(Plate& p, wuxc::Panel const& panel,
             p.mediaNextBtn = nullptr;
         }
 
-        int st = g_settings.mediaStyle;
+        int st = effectiveStyle;
         p.mediaBuiltStyle = st;
         p.mediaAppliedRev = 0;
         p.mediaAppliedCoverVer = 0;
@@ -11895,11 +11901,15 @@ void UpdatePlateMediaWidget(Plate& p, wuxc::Panel const& panel,
     }
 
     float pillH = std::min(38.0f, std::max(30.0f, g_size.dockHeight - 10.0f));
-    float pillX = contentRight + g_size.dividerLeft + 6.0f;
+    float pillX = contentRight + g_size.dividerLeft + 8.0f;
     float pillY = p.top + (g_size.dockHeight - pillH) / 2.0f;
     p.mediaPill.Width(pillW);
     p.mediaPill.Height(pillH);
+    p.mediaPill.MaxWidth(pillW);
     p.mediaPill.Margin({pillX, pillY, 0, 0});
+    wuxm::RectangleGeometry clipGeo;
+    clipGeo.Rect({0, 0, pillW, pillH});
+    p.mediaPill.Clip(clipGeo);
     if (p.mediaPill.Visibility() != Visibility::Visible)
         p.mediaPill.Visibility(Visibility::Visible);
 
@@ -17451,7 +17461,7 @@ void PipeServerLoop() {
 
                 std::string resp = "{\"ok\":true}";
                 if (req == "PING") {
-                    resp = "{\"ok\":true,\"version\":\"1.3.1-studio\"}";
+                    resp = "{\"ok\":true,\"version\":\"1.3.2-studio\"}";
                 } else if (req == "GET") {
                     resp = SerializeCurrentSettings();
                 } else if (req.rfind("PATCH ", 0) == 0) {
