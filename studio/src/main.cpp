@@ -1,73 +1,179 @@
-#define UNICODE
-#define _UNICODE
-#define WIN32_LEAN_AND_MEAN
+#define _WIN32_WINNT 0x0A00
 #include <windows.h>
 #include <windowsx.h>
 #include <dwmapi.h>
 #include <shlobj.h>
+#include <shobjidl.h>
+#include <shellapi.h>
+#include <shlwapi.h>
+#include <commdlg.h>
+#include <objidl.h>
 #include <wrl.h>
-#include <WebView2.h>
+#include <gdiplus.h>
+#include "WebView2.h"
+#include "resource.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cstdint>
 #include <fstream>
+#include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
-
-#include "resource.h"
-
-#pragma comment(lib, "dwmapi.lib")
-#pragma comment(lib, "ole32.lib")
-#pragma comment(lib, "shell32.lib")
-#pragma comment(lib, "user32.lib")
 
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
 
 namespace {
 
-constexpr wchar_t kWindowClass[] = L"MacOSDockStudioWindow";
-constexpr wchar_t kWindowTitle[] = L"MacOS Dock Studio";
+constexpr wchar_t kWindowClass[] = L"MacOSDockStudioWnd";
 constexpr wchar_t kMutexName[] = L"Local\\MacOSDockStudioSingleInstance";
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\MacOSDockIPC";
+constexpr int kDefaultW = 1040;
+constexpr int kDefaultH = 740;
+constexpr int kMinW = 840;
+constexpr int kMinH = 580;
 
 HWND g_hwnd = nullptr;
 ComPtr<ICoreWebView2Controller> g_controller;
 ComPtr<ICoreWebView2> g_webview;
+ULONG_PTR g_gdipToken = 0;
 
-std::wstring Utf8ToWide(std::string const& s) {
-    if (s.empty()) return {};
-    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
-    std::wstring out(n, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), n);
-    return out;
-}
-
-std::string WideToUtf8(std::wstring const& w) {
+std::string WideToUtf8(const std::wstring& w) {
     if (w.empty()) return {};
-    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
-    std::string out(n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), out.data(), n, nullptr, nullptr);
+    int len = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string out(len, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), out.data(), len, nullptr, nullptr);
     return out;
 }
 
-std::wstring GetConfigDir() {
-    PWSTR localAppData = nullptr;
-    std::wstring dir;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &localAppData))) {
-        dir = std::wstring(localAppData) + L"\\MacOSDock";
-        CoTaskMemFree(localAppData);
-        CreateDirectoryW(dir.c_str(), nullptr);
+std::wstring Utf8ToWide(const std::string& s) {
+    if (s.empty()) return {};
+    int len = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    std::wstring out(len, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), len);
+    return out;
+}
+
+std::string ToLowerAscii(std::string s) {
+    for (char& c : s) c = (char)std::tolower((unsigned char)c);
+    return s;
+}
+
+std::wstring ToLowerWide(std::wstring s) {
+    for (wchar_t& c : s) c = (wchar_t)towlower(c);
+    return s;
+}
+
+std::string JsonEscape(const std::string& s) {
+    std::string out;
+    out.reserve(s.size() + 16);
+    for (unsigned char c : s) {
+        switch (c) {
+            case '\"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    char buf[8];
+                    snprintf(buf, sizeof(buf), "\\u%04x", c);
+                    out += buf;
+                } else {
+                    out.push_back((char)c);
+                }
+        }
     }
+    return out;
+}
+
+std::string Base64Encode(const uint8_t* data, size_t len) {
+    static constexpr char kTbl[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve(((len + 2) / 3) * 4);
+    for (size_t i = 0; i < len; i += 3) {
+        uint32_t v = ((uint32_t)data[i]) << 16;
+        if (i + 1 < len) v |= ((uint32_t)data[i + 1]) << 8;
+        if (i + 2 < len) v |= (uint32_t)data[i + 2];
+        out.push_back(kTbl[(v >> 18) & 0x3F]);
+        out.push_back(kTbl[(v >> 12) & 0x3F]);
+        out.push_back((i + 1 < len) ? kTbl[(v >> 6) & 0x3F] : '=');
+        out.push_back((i + 2 < len) ? kTbl[v & 0x3F] : '=');
+    }
+    return out;
+}
+
+std::vector<uint8_t> Base64Decode(const std::string& in) {
+    static const int kDec[256] = {
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,62,-1,-1,-1,63,
+        52,53,54,55,56,57,58,59,60,61,-1,-1,-1,-1,-1,-1,
+        -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,
+        15,16,17,18,19,20,21,22,23,24,25,-1,-1,-1,-1,-1,
+        -1,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,
+        41,42,43,44,45,46,47,48,49,50,51,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1
+    };
+    std::vector<uint8_t> out;
+    out.reserve(in.size() * 3 / 4);
+    uint32_t val = 0;
+    int valb = -8;
+    for (unsigned char c : in) {
+        int d = kDec[c];
+        if (d == -1) continue;
+        val = (val << 6) + d;
+        valb += 6;
+        if (valb >= 0) {
+            out.push_back((uint8_t)((val >> valb) & 0xFF));
+            valb -= 8;
+        }
+    }
+    return out;
+}
+
+std::wstring GetDataDir() {
+    PWSTR local = nullptr;
+    std::wstring dir;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) {
+        dir = std::wstring(local) + L"\\MacOSDock";
+        CoTaskMemFree(local);
+    } else {
+        dir = L".";
+    }
+    CreateDirectoryW(dir.c_str(), nullptr);
     return dir;
 }
 
-std::wstring GetConfigPath() {
-    std::wstring dir = GetConfigDir();
-    return dir.empty() ? L"" : (dir + L"\\config.json");
+std::wstring GetIconsDir() {
+    std::wstring dir = GetDataDir() + L"\\icons";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir;
 }
 
-std::string ReadFileUtf8(std::wstring const& path) {
+std::wstring GetConfigPath() { return GetDataDir() + L"\\config.json"; }
+std::wstring GetCustomIconsJsonPath() { return GetDataDir() + L"\\custom-icons.json"; }
+std::wstring GetCustomIconsListPath() { return GetDataDir() + L"\\custom-icons.list"; }
+
+std::wstring GetWebViewUserDataDir() {
+    std::wstring dir = GetDataDir() + L"\\WebView2";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir;
+}
+
+std::string ReadTextFile(const std::wstring& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) return {};
     std::ostringstream ss;
@@ -75,167 +181,551 @@ std::string ReadFileUtf8(std::wstring const& path) {
     return ss.str();
 }
 
-void WriteFileUtf8(std::wstring const& path, std::string const& content) {
-    if (path.empty()) return;
+bool WriteTextFileAtomic(const std::wstring& path, const std::string& content) {
     std::wstring tmp = path + L".tmp";
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-        if (!out) return;
+        if (!out) return false;
         out.write(content.data(), (std::streamsize)content.size());
     }
-    MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+    return MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
 }
 
-// Send a single-line request to the Windhawk mod's Named Pipe server.
-bool PipeRequest(std::string const& request, std::string& response) {
-    response.clear();
-    if (!WaitNamedPipeW(kPipeName, 120)) return false;
-
-    HANDLE pipe = CreateFileW(
-        kPipeName,
-        GENERIC_READ | GENERIC_WRITE,
-        0,
-        nullptr,
-        OPEN_EXISTING,
-        0,
-        nullptr);
-    if (pipe == INVALID_HANDLE_VALUE) return false;
-
-    std::string payload = request + "\n";
-    DWORD written = 0;
-    BOOL ok = WriteFile(pipe, payload.data(), (DWORD)payload.size(), &written, nullptr);
-    if (ok) {
-        char buf[4096];
-        DWORD read = 0;
-        while (ReadFile(pipe, buf, sizeof(buf), &read, nullptr) && read > 0) {
-            response.append(buf, read);
-            if (response.find('\n') != std::string::npos) break;
-        }
-        while (!response.empty() && (response.back() == '\n' || response.back() == '\r')) {
-            response.pop_back();
-        }
+bool WriteBinaryFileAtomic(const std::wstring& path, const std::vector<uint8_t>& data) {
+    std::wstring tmp = path + L".tmp";
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out.write(reinterpret_cast<const char*>(data.data()), (std::streamsize)data.size());
     }
-    CloseHandle(pipe);
-    return ok && !response.empty();
+    return MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
 }
 
 std::string LoadEmbeddedHtml() {
-    // Dev convenience: check ./ui/index.html next to exe first.
     wchar_t exePath[MAX_PATH]{};
-    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH)) {
-        std::wstring dir(exePath);
-        size_t slash = dir.find_last_of(L"\\/");
-        if (slash != std::wstring::npos) {
-            std::wstring devHtml = dir.substr(0, slash + 1) + L"ui\\index.html";
-            std::string disk = ReadFileUtf8(devHtml);
-            if (!disk.empty()) return disk;
+    GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+    PathRemoveFileSpecW(exePath);
+    std::wstring devHtml = std::wstring(exePath) + L"\\ui\\index.html";
+    if (GetFileAttributesW(devHtml.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        std::string s = ReadTextFile(devHtml);
+        if (!s.empty()) return s;
+    }
+    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_STUDIO_HTML), RT_RCDATA);
+    if (!res) return {};
+    HGLOBAL mem = LoadResource(nullptr, res);
+    if (!mem) return {};
+    DWORD sz = SizeofResource(nullptr, res);
+    const char* ptr = static_cast<const char*>(LockResource(mem));
+    return (ptr && sz > 0) ? std::string(ptr, sz) : std::string{};
+}
+
+// ---------- GDI+ PNG / Icon encoding ----------
+
+bool GetPngEncoderClsid(CLSID* pClsid) {
+    UINT num = 0, size = 0;
+    Gdiplus::GetImageEncodersSize(&num, &size);
+    if (size == 0) return false;
+    std::vector<uint8_t> buf(size);
+    auto* info = reinterpret_cast<Gdiplus::ImageCodecInfo*>(buf.data());
+    Gdiplus::GetImageEncoders(num, size, info);
+    for (UINT i = 0; i < num; ++i) {
+        if (wcscmp(info[i].MimeType, L"image/png") == 0) {
+            *pClsid = info[i].Clsid;
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string BitmapToPngDataUrl(Gdiplus::Bitmap* bmp) {
+    if (!bmp || bmp->GetLastStatus() != Gdiplus::Ok) return {};
+    CLSID pngClsid{};
+    if (!GetPngEncoderClsid(&pngClsid)) return {};
+    ComPtr<IStream> stream;
+    if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, &stream))) return {};
+    if (bmp->Save(stream.Get(), &pngClsid, nullptr) != Gdiplus::Ok) return {};
+    HGLOBAL hMem = nullptr;
+    if (FAILED(GetHGlobalFromStream(stream.Get(), &hMem)) || !hMem) return {};
+    SIZE_T sz = GlobalSize(hMem);
+    void* ptr = GlobalLock(hMem);
+    std::string result;
+    if (ptr && sz > 0) {
+        result = "data:image/png;base64," + Base64Encode(static_cast<const uint8_t*>(ptr), sz);
+    }
+    GlobalUnlock(hMem);
+    return result;
+}
+
+// Draw HICON onto a clean 32-bit ARGB Gdiplus::Bitmap (preserving full alpha channel)
+std::string HIconToPngDataUrl(HICON hIcon, int size = 48) {
+    if (!hIcon) return {};
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = size;
+    bi.bmiHeader.biHeight = -size;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = nullptr;
+    HDC screenDc = GetDC(nullptr);
+    HDC memDc = CreateCompatibleDC(screenDc);
+    HBITMAP dib = CreateDIBSection(screenDc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    std::string out;
+    if (dib && bits) {
+        memset(bits, 0, (size_t)size * size * 4);
+        HGDIOBJ old = SelectObject(memDc, dib);
+        DrawIconEx(memDc, 0, 0, hIcon, size, size, 0, nullptr, DI_NORMAL);
+        SelectObject(memDc, old);
+
+        Gdiplus::Bitmap bmp(size, size, size * 4, PixelFormat32bppARGB, static_cast<BYTE*>(bits));
+        out = BitmapToPngDataUrl(&bmp);
+    }
+    if (dib) DeleteObject(dib);
+    DeleteDC(memDc);
+    ReleaseDC(nullptr, screenDc);
+    return out;
+}
+
+std::string FileToPngDataUrl(const std::wstring& path) {
+    if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return {};
+    std::wstring low = ToLowerWide(path);
+    if (low.size() >= 4 && low.substr(low.size() - 4) == L".ico") {
+        HICON hIcon = (HICON)LoadImageW(nullptr, path.c_str(), IMAGE_ICON, 128, 128, LR_LOADFROMFILE);
+        if (!hIcon) hIcon = (HICON)LoadImageW(nullptr, path.c_str(), IMAGE_ICON, 48, 48, LR_LOADFROMFILE);
+        if (hIcon) {
+            std::string res = HIconToPngDataUrl(hIcon, 128);
+            DestroyIcon(hIcon);
+            return res;
+        }
+    }
+    Gdiplus::Bitmap bmp(path.c_str());
+    if (bmp.GetLastStatus() == Gdiplus::Ok) {
+        return BitmapToPngDataUrl(&bmp);
+    }
+    return {};
+}
+
+// ---------- Live Windows Dock Apps Discovery ----------
+
+struct DockAppInfo {
+    std::string id;        // lowercase exe filename, e.g. "chrome.exe"
+    std::string name;      // human display name
+    std::string exePath;   // full path to exe
+    std::string iconUrl;   // data:image/png;base64,...
+    bool isPinned = false;
+    bool isRunning = false;
+};
+
+std::wstring ResolveShortcutTarget(const std::wstring& lnkPath, std::wstring& iconPathOut, int& iconIndexOut) {
+    ComPtr<IShellLinkW> sl;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&sl)))) return {};
+    ComPtr<IPersistFile> pf;
+    if (FAILED(sl.As(&pf))) return {};
+    if (FAILED(pf->Load(lnkPath.c_str(), STGM_READ))) return {};
+    wchar_t target[MAX_PATH]{};
+    if (FAILED(sl->GetPath(target, MAX_PATH, nullptr, SLGP_RAWPATH))) return {};
+    wchar_t iconLoc[MAX_PATH]{};
+    int idx = 0;
+    if (SUCCEEDED(sl->GetIconLocation(iconLoc, MAX_PATH, &idx)) && iconLoc[0]) {
+        iconPathOut = iconLoc;
+        iconIndexOut = idx;
+    }
+    return target;
+}
+
+std::string ExtractExeIconDataUrl(const std::wstring& exePath, const std::wstring& customIconLoc = L"", int iconIdx = 0) {
+    HICON hIcon = nullptr;
+    if (!customIconLoc.empty()) {
+        wchar_t expanded[MAX_PATH]{};
+        ExpandEnvironmentStringsW(customIconLoc.c_str(), expanded, MAX_PATH);
+        ExtractIconExW(expanded, iconIdx, &hIcon, nullptr, 1);
+    }
+    if (!hIcon) {
+        SHFILEINFOW sfi{};
+        if (SHGetFileInfoW(exePath.c_str(), 0, &sfi, sizeof(sfi), SHGFI_ICON | SHGFI_LARGEICON) && sfi.hIcon) {
+            hIcon = sfi.hIcon;
+        }
+    }
+    if (!hIcon) return {};
+    std::string url = HIconToPngDataUrl(hIcon, 48);
+    DestroyIcon(hIcon);
+    return url;
+}
+
+std::string CleanExeDisplayName(const std::wstring& exePath, const std::wstring& fallbackStem) {
+    DWORD handle = 0;
+    DWORD sz = GetFileVersionInfoSizeW(exePath.c_str(), &handle);
+    if (sz > 0) {
+        std::vector<uint8_t> data(sz);
+        if (GetFileVersionInfoW(exePath.c_str(), 0, sz, data.data())) {
+            struct LangCp { WORD lang; WORD cp; };
+            LangCp* trans = nullptr;
+            UINT transLen = 0;
+            if (VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation", (void**)&trans, &transLen) && transLen >= sizeof(LangCp)) {
+                wchar_t subBlock[128]{};
+                swprintf_s(subBlock, L"\\StringFileInfo\\%04x%04x\\FileDescription", trans[0].lang, trans[0].cp);
+                wchar_t* desc = nullptr;
+                UINT descLen = 0;
+                if (VerQueryValueW(data.data(), subBlock, (void**)&desc, &descLen) && desc && descLen > 1) {
+                    std::wstring d(desc);
+                    if (!d.empty() && d.size() < 48) return WideToUtf8(d);
+                }
+            }
+        }
+    }
+    std::string s = WideToUtf8(fallbackStem);
+    if (!s.empty()) s[0] = (char)std::toupper((unsigned char)s[0]);
+    return s;
+}
+
+struct RunningEnumCtx {
+    std::vector<std::wstring> exes;
+};
+
+BOOL CALLBACK EnumRunningAppsProc(HWND hwnd, LPARAM lParam) {
+    if (hwnd == g_hwnd) return TRUE;
+    if (!IsWindowVisible(hwnd)) return TRUE;
+    LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    if (exStyle & WS_EX_TOOLWINDOW) return TRUE;
+    if (GetWindow(hwnd, GW_OWNER) != nullptr && !(exStyle & WS_EX_APPWINDOW)) return TRUE;
+    int cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0) return TRUE;
+    if (GetWindowTextLengthW(hwnd) == 0) return TRUE;
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (!pid) return TRUE;
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hProc) return TRUE;
+    wchar_t path[MAX_PATH]{};
+    DWORD len = MAX_PATH;
+    if (QueryFullProcessImageNameW(hProc, 0, path, &len) && len > 0) {
+        auto* ctx = reinterpret_cast<RunningEnumCtx*>(lParam);
+        ctx->exes.push_back(path);
+    }
+    CloseHandle(hProc);
+    return TRUE;
+}
+
+std::string ScanLiveDockAppsJson() {
+    std::vector<DockAppInfo> apps;
+    std::map<std::string, size_t> byId;
+
+    // 1. Always put File Explorer first (matching explorerFirst)
+    {
+        wchar_t winDir[MAX_PATH]{};
+        GetWindowsDirectoryW(winDir, MAX_PATH);
+        std::wstring expPath = std::wstring(winDir) + L"\\explorer.exe";
+        DockAppInfo info;
+        info.id = "explorer.exe";
+        info.name = "Проводник";
+        info.exePath = WideToUtf8(expPath);
+        info.iconUrl = ExtractExeIconDataUrl(expPath);
+        info.isPinned = true;
+        info.isRunning = true;
+        byId[info.id] = apps.size();
+        apps.push_back(std::move(info));
+    }
+
+    // 2. Scan Taskbar Pinned shortcuts
+    PWSTR appData = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appData))) {
+        std::wstring pinDir = std::wstring(appData) + L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar";
+        CoTaskMemFree(appData);
+        WIN32_FIND_DATAW fd{};
+        HANDLE hFind = FindFirstFileW((pinDir + L"\\*.lnk").c_str(), &fd);
+        if (hFind != INVALID_HANDLE_VALUE) {
+            do {
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+                std::wstring lnk = pinDir + L"\\" + fd.cFileName;
+                std::wstring iconLoc;
+                int iconIdx = 0;
+                std::wstring target = ResolveShortcutTarget(lnk, iconLoc, iconIdx);
+                if (target.empty()) continue;
+                const wchar_t* fname = PathFindFileNameW(target.c_str());
+                if (!fname || !*fname) continue;
+                std::string id = ToLowerAscii(WideToUtf8(fname));
+                if (id.size() < 4 || id.substr(id.size() - 4) != ".exe") continue;
+                if (byId.count(id)) {
+                    apps[byId[id]].isPinned = true;
+                    continue;
+                }
+                std::wstring stem = fd.cFileName;
+                if (stem.size() > 4) stem.resize(stem.size() - 4);
+                DockAppInfo info;
+                info.id = id;
+                info.name = WideToUtf8(stem);
+                info.exePath = WideToUtf8(target);
+                info.iconUrl = ExtractExeIconDataUrl(target, iconLoc, iconIdx);
+                info.isPinned = true;
+                byId[id] = apps.size();
+                apps.push_back(std::move(info));
+            } while (FindNextFileW(hFind, &fd));
+            FindClose(hFind);
         }
     }
 
-    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_HTML_INDEX), RT_RCDATA);
-    if (!res) return {};
-    HGLOBAL data = LoadResource(nullptr, res);
-    if (!data) return {};
-    DWORD size = SizeofResource(nullptr, res);
-    const char* ptr = static_cast<const char*>(LockResource(data));
-    return (ptr && size) ? std::string(ptr, size) : std::string{};
+    // 3. Scan running visible top-level windows
+    RunningEnumCtx ctx;
+    EnumWindows(EnumRunningAppsProc, reinterpret_cast<LPARAM>(&ctx));
+    for (const auto& exeW : ctx.exes) {
+        const wchar_t* fname = PathFindFileNameW(exeW.c_str());
+        if (!fname || !*fname) continue;
+        std::string id = ToLowerAscii(WideToUtf8(fname));
+        if (id == "dock-settings.exe" || id == "applicationframehost.exe" || id == "textinputhost.exe" || id == "shellexperiencehost.exe") continue;
+        auto it = byId.find(id);
+        if (it != byId.end()) {
+            apps[it->second].isRunning = true;
+            continue;
+        }
+        std::wstring stem = fname;
+        if (stem.size() > 4) stem.resize(stem.size() - 4);
+        DockAppInfo info;
+        info.id = id;
+        info.name = CleanExeDisplayName(exeW, stem);
+        info.exePath = WideToUtf8(exeW);
+        info.iconUrl = ExtractExeIconDataUrl(exeW);
+        info.isRunning = true;
+        byId[id] = apps.size();
+        apps.push_back(std::move(info));
+    }
+
+    std::ostringstream ss;
+    ss << "{\"type\":\"dockApps\",\"apps\":[";
+    for (size_t i = 0; i < apps.size(); ++i) {
+        if (i) ss << ",";
+        const auto& a = apps[i];
+        ss << "{\"id\":\"" << JsonEscape(a.id) << "\","
+           << "\"name\":\"" << JsonEscape(a.name) << "\","
+           << "\"exePath\":\"" << JsonEscape(a.exePath) << "\","
+           << "\"iconUrl\":\"" << JsonEscape(a.iconUrl) << "\","
+           << "\"isPinned\":" << (a.isPinned ? "true" : "false") << ","
+           << "\"isRunning\":" << (a.isRunning ? "true" : "false") << "}";
+    }
+    ss << "]}";
+    return ss.str();
 }
 
-// Extracts a raw JSON object value for key `"data": { ... }` from incoming WebView2 message.
-std::string ExtractJsonObjectField(std::string const& json, std::string const& key) {
-    std::string needle = "\"" + key + "\"";
+// ---------- Named Pipe IPC ----------
+
+bool SendPipeCommand(const std::string& command, std::string& replyOut) {
+    HANDLE pipe = INVALID_HANDLE_VALUE;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        pipe = CreateFileW(kPipeName, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (pipe != INVALID_HANDLE_VALUE) break;
+        if (GetLastError() == ERROR_PIPE_BUSY) {
+            WaitNamedPipeW(kPipeName, 300);
+        } else {
+            return false;
+        }
+    }
+    if (pipe == INVALID_HANDLE_VALUE) return false;
+
+    std::string payload = command + "\n";
+    DWORD written = 0;
+    bool ok = WriteFile(pipe, payload.data(), (DWORD)payload.size(), &written, nullptr) != FALSE;
+    if (ok) {
+        char buf[8192];
+        DWORD read = 0;
+        replyOut.clear();
+        while (ReadFile(pipe, buf, sizeof(buf) - 1, &read, nullptr) && read > 0) {
+            replyOut.append(buf, read);
+            if (replyOut.find('\n') != std::string::npos) break;
+        }
+        while (!replyOut.empty() && (replyOut.back() == '\n' || replyOut.back() == '\r')) {
+            replyOut.pop_back();
+        }
+    }
+    CloseHandle(pipe);
+    return ok && !replyOut.empty();
+}
+
+void PostJsonToWeb(const std::string& jsonUtf8) {
+    if (!g_webview) return;
+    std::wstring w = Utf8ToWide(jsonUtf8);
+    g_webview->PostWebMessageAsJson(w.c_str());
+}
+
+// Minimal JSON string field extractor for trusted local WebView2 messages
+std::string ExtractJsonStringField(const std::string& json, const std::string& key) {
+    std::string needle = "\"" + key + "\":";
     size_t pos = json.find(needle);
     if (pos == std::string::npos) return {};
-    pos = json.find('{', pos + needle.size());
+    pos += needle.size();
+    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t')) ++pos;
+    if (pos >= json.size() || json[pos] != '\"') return {};
+    ++pos;
+    std::string out;
+    while (pos < json.size() && json[pos] != '\"') {
+        if (json[pos] == '\\' && pos + 1 < json.size()) {
+            char next = json[++pos];
+            if (next == 'n') out.push_back('\n');
+            else if (next == 'r') out.push_back('\r');
+            else if (next == 't') out.push_back('\t');
+            else out.push_back(next);
+        } else {
+            out.push_back(json[pos]);
+        }
+        ++pos;
+    }
+    return out;
+}
+
+std::string ExtractJsonSubObject(const std::string& json, const std::string& key) {
+    std::string needle = "\"" + key + "\":";
+    size_t pos = json.find(needle);
     if (pos == std::string::npos) return {};
+    pos += needle.size();
+    while (pos < json.size() && json[pos] == ' ') ++pos;
+    if (pos >= json.size() || json[pos] != '{') return {};
     int depth = 0;
     bool inStr = false;
+    size_t start = pos;
     for (size_t i = pos; i < json.size(); ++i) {
         char c = json[i];
-        if (c == '"' && (i == 0 || json[i - 1] != '\\')) inStr = !inStr;
-        if (inStr) continue;
-        if (c == '{') depth++;
-        else if (c == '}') {
-            depth--;
-            if (depth == 0) return json.substr(pos, i - pos + 1);
+        if (c == '\"' && (i == 0 || json[i - 1] != '\\')) inStr = !inStr;
+        else if (!inStr) {
+            if (c == '{') ++depth;
+            else if (c == '}') {
+                --depth;
+                if (depth == 0) return json.substr(start, i - start + 1);
+            }
         }
     }
     return {};
 }
 
-std::string ExtractJsonStringField(std::string const& json, std::string const& key) {
-    std::string needle = "\"" + key + "\"";
-    size_t pos = json.find(needle);
-    if (pos == std::string::npos) return {};
-    pos = json.find(':', pos + needle.size());
-    if (pos == std::string::npos) return {};
-    pos = json.find('"', pos + 1);
-    if (pos == std::string::npos) return {};
-    size_t end = json.find('"', pos + 1);
-    if (end == std::string::npos) return {};
-    return json.substr(pos + 1, end - pos - 1);
-}
-
-void PostJsonToWebView(std::string const& json) {
-    if (!g_webview) return;
-    std::wstring w = Utf8ToWide(json);
-    g_webview->PostWebMessageAsJson(w.c_str());
-}
-
-void SendInitState() {
-    std::string resp;
-    if (PipeRequest("GET", resp)) {
-        PostJsonToWebView("{\"type\":\"init\",\"connected\":true,\"data\":" + resp + "}");
-    } else {
-        std::string local = ReadFileUtf8(GetConfigPath());
-        if (local.empty()) local = "{}";
-        PostJsonToWebView("{\"type\":\"init\",\"connected\":false,\"data\":" + local + "}");
+std::wstring SanitizeFileStem(const std::string& appId) {
+    std::string out;
+    for (char c : appId) {
+        if (std::isalnum((unsigned char)c) || c == '-' || c == '_') out.push_back((char)std::tolower((unsigned char)c));
+        else out.push_back('_');
     }
+    if (out.empty()) out = "app";
+    return Utf8ToWide(out);
 }
 
-void HandleWebMessage(std::string const& msg) {
-    std::string type = ExtractJsonStringField(msg, "type");
-    if (type == "ready") {
-        SendInitState();
-        return;
-    }
-    if (type == "window") {
-        std::string action = ExtractJsonStringField(msg, "action");
-        if (action == "drag") {
+void HandleBridgeMessage(const std::string& rawJson) {
+    std::string type = ExtractJsonStringField(rawJson, "type");
+    if (type == "windowControl") {
+        std::string action = ExtractJsonStringField(rawJson, "action");
+        if (action == "close") PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
+        else if (action == "minimize") ShowWindow(g_hwnd, SW_MINIMIZE);
+        else if (action == "maximize") {
+            WINDOWPLACEMENT wp{sizeof(wp)};
+            GetWindowPlacement(g_hwnd, &wp);
+            ShowWindow(g_hwnd, wp.showCmd == SW_MAXIMIZE ? SW_RESTORE : SW_MAXIMIZE);
+        } else if (action == "drag") {
             ReleaseCapture();
             SendMessageW(g_hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
-        } else if (action == "minimize") {
-            ShowWindow(g_hwnd, SW_MINIMIZE);
-        } else if (action == "maximize") {
-            ShowWindow(g_hwnd, IsZoomed(g_hwnd) ? SW_RESTORE : SW_MAXIMIZE);
-        } else if (action == "close") {
-            PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
         }
         return;
     }
-    if (type == "patch") {
-        std::string data = ExtractJsonObjectField(msg, "data");
+
+    if (type == "getSettings") {
+        std::string reply;
+        if (SendPipeCommand("GET", reply)) {
+            PostJsonToWeb("{\"type\":\"settings\",\"connected\":true,\"data\":" + reply + "}");
+        } else {
+            std::string disk = ReadTextFile(GetConfigPath());
+            if (disk.empty()) disk = "{}";
+            PostJsonToWeb("{\"type\":\"settings\",\"connected\":false,\"data\":" + disk + "}");
+        }
+        return;
+    }
+
+    if (type == "patchSettings") {
+        std::string data = ExtractJsonSubObject(rawJson, "data");
         if (data.empty()) return;
-        std::string resp;
-        bool ok = PipeRequest("PATCH " + data, resp);
-        if (!ok) {
-            // Persist locally even if Windhawk mod is not running yet.
-            WriteFileUtf8(GetConfigPath(), data);
-        }
-        PostJsonToWebView(ok ? "{\"type\":\"status\",\"connected\":true}"
-                             : "{\"type\":\"status\",\"connected\":false}");
+        std::string reply;
+        bool live = SendPipeCommand("PATCH " + data, reply);
+        if (!live) WriteTextFileAtomic(GetConfigPath(), data);
+        PostJsonToWeb(std::string("{\"type\":\"synced\",\"connected\":") + (live ? "true" : "false") + "}");
         return;
     }
-    if (type == "reset") {
-        std::string resp;
-        bool ok = PipeRequest("RESET", resp);
+
+    if (type == "resetSettings") {
+        std::string reply;
+        bool live = SendPipeCommand("RESET", reply);
         DeleteFileW(GetConfigPath().c_str());
-        if (ok) SendInitState();
+        std::string current = "{}";
+        if (live) SendPipeCommand("GET", current);
+        PostJsonToWeb("{\"type\":\"settings\",\"connected\":" + std::string(live ? "true" : "false") + ",\"data\":" + current + "}");
         return;
     }
+
     if (type == "reload") {
-        std::string resp;
-        PipeRequest("RELOAD", resp);
+        std::string reply;
+        bool live = SendPipeCommand("RELOAD", reply);
+        PostJsonToWeb(std::string("{\"type\":\"synced\",\"connected\":") + (live ? "true" : "false") + "}");
+        return;
+    }
+
+    if (type == "ping") {
+        std::string reply;
+        bool live = SendPipeCommand("PING", reply);
+        PostJsonToWeb(std::string("{\"type\":\"pong\",\"connected\":") + (live ? "true" : "false") + "}");
+        return;
+    }
+
+    if (type == "getDockApps") {
+        PostJsonToWeb(ScanLiveDockAppsJson());
+        return;
+    }
+
+    if (type == "getCustomIcons") {
+        std::string disk = ReadTextFile(GetCustomIconsJsonPath());
+        if (disk.empty()) disk = "{}";
+        PostJsonToWeb("{\"type\":\"customIcons\",\"data\":" + disk + "}");
+        return;
+    }
+
+    if (type == "pickIconFile") {
+        std::string appId = ExtractJsonStringField(rawJson, "appId");
+        wchar_t fileBuf[MAX_PATH]{};
+        OPENFILENAMEW ofn{};
+        ofn.lStructSize = sizeof(ofn);
+        ofn.hwndOwner = g_hwnd;
+        ofn.lpstrFilter = L"Иконки и изображения (*.png;*.ico;*.jpg;*.jpeg;*.bmp)\0*.png;*.ico;*.jpg;*.jpeg;*.bmp\0Все файлы (*.*)\0*.*\0";
+        ofn.lpstrFile = fileBuf;
+        ofn.nMaxFile = MAX_PATH;
+        ofn.lpstrTitle = L"Выберите иконку для приложения";
+        ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (GetOpenFileNameW(&ofn)) {
+            std::wstring chosen = fileBuf;
+            std::string preview = FileToPngDataUrl(chosen);
+            PostJsonToWeb("{\"type\":\"iconPicked\",\"appId\":\"" + JsonEscape(appId) +
+                          "\",\"filePath\":\"" + JsonEscape(WideToUtf8(chosen)) +
+                          "\",\"preview\":\"" + JsonEscape(preview) + "\"}");
+        } else {
+            PostJsonToWeb("{\"type\":\"iconPicked\",\"appId\":\"" + JsonEscape(appId) + "\",\"cancelled\":true}");
+        }
+        return;
+    }
+
+    if (type == "saveBakedIcon") {
+        std::string appId = ExtractJsonStringField(rawJson, "appId");
+        std::string pngB64 = ExtractJsonStringField(rawJson, "pngBase64");
+        size_t comma = pngB64.find(',');
+        if (comma != std::string::npos) pngB64 = pngB64.substr(comma + 1);
+        auto bytes = Base64Decode(pngB64);
+        std::wstring outPath = GetIconsDir() + L"\\" + SanitizeFileStem(appId) + L".png";
+        bool ok = !bytes.empty() && WriteBinaryFileAtomic(outPath, bytes);
+        PostJsonToWeb("{\"type\":\"bakedIconSaved\",\"appId\":\"" + JsonEscape(appId) +
+                      "\",\"ok\":" + (ok ? "true" : "false") +
+                      ",\"path\":\"" + JsonEscape(WideToUtf8(outPath)) + "\"}");
+        return;
+    }
+
+    if (type == "saveCustomIcons") {
+        std::string jsonBlob = ExtractJsonSubObject(rawJson, "data");
+        std::string listBlob = ExtractJsonStringField(rawJson, "manifest");
+        if (!jsonBlob.empty()) WriteTextFileAtomic(GetCustomIconsJsonPath(), jsonBlob);
+        WriteTextFileAtomic(GetCustomIconsListPath(), listBlob);
+        std::string reply;
+        bool live = SendPipeCommand("RELOAD", reply);
+        PostJsonToWeb(std::string("{\"type\":\"customIconsSaved\",\"connected\":") + (live ? "true" : "false") + "}");
         return;
     }
 }
@@ -247,32 +737,25 @@ void ResizeWebView() {
     g_controller->put_Bounds(rc);
 }
 
-void InitWebView(HWND hwnd) {
-    std::wstring userDataDir = GetConfigDir();
-    if (!userDataDir.empty()) userDataDir += L"\\WebView2Cache";
-
+void InitWebView2() {
+    std::wstring userData = GetWebViewUserDataDir();
     CreateCoreWebView2EnvironmentWithOptions(
-        nullptr,
-        userDataDir.empty() ? nullptr : userDataDir.c_str(),
-        nullptr,
+        nullptr, userData.c_str(), nullptr,
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
-            [hwnd](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
-                if (FAILED(result) || !env) return result;
-                env->CreateCoreWebView2Controller(
-                    hwnd,
+            [](HRESULT envHr, ICoreWebView2Environment* env) -> HRESULT {
+                if (FAILED(envHr) || !env) return envHr;
+                return env->CreateCoreWebView2Controller(
+                    g_hwnd,
                     Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-                        [](HRESULT hr, ICoreWebView2Controller* controller) -> HRESULT {
-                            if (FAILED(hr) || !controller) return hr;
-                            g_controller = controller;
+                        [](HRESULT ctrlHr, ICoreWebView2Controller* ctrl) -> HRESULT {
+                            if (FAILED(ctrlHr) || !ctrl) return ctrlHr;
+                            g_controller = ctrl;
                             g_controller->get_CoreWebView2(&g_webview);
-
-                            // Set dark background before first paint to prevent white flash.
-                            ComPtr<ICoreWebView2Controller2> c2;
-                            if (SUCCEEDED(g_controller.As(&c2))) {
+                            ComPtr<ICoreWebView2Controller2> ctrl2;
+                            if (SUCCEEDED(g_controller.As(&ctrl2))) {
                                 COREWEBVIEW2_COLOR bg{255, 10, 10, 10};
-                                c2->put_DefaultBackgroundColor(bg);
+                                ctrl2->put_DefaultBackgroundColor(bg);
                             }
-
                             ComPtr<ICoreWebView2Settings> settings;
                             if (SUCCEEDED(g_webview->get_Settings(&settings))) {
                                 settings->put_AreDefaultContextMenusEnabled(FALSE);
@@ -280,45 +763,50 @@ void InitWebView(HWND hwnd) {
                                 settings->put_IsZoomControlEnabled(FALSE);
                                 settings->put_AreDevToolsEnabled(TRUE);
                             }
-
+                            ResizeWebView();
                             g_webview->add_WebMessageReceived(
                                 Callback<ICoreWebView2WebMessageReceivedEventHandler>(
                                     [](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
-                                        LPWSTR raw = nullptr;
-                                        if (SUCCEEDED(args->get_WebMessageAsJson(&raw)) && raw) {
-                                            std::string utf8 = WideToUtf8(raw);
-                                            CoTaskMemFree(raw);
-                                            HandleWebMessage(utf8);
+                                        LPWSTR msg = nullptr;
+                                        if (SUCCEEDED(args->get_WebMessageAsJson(&msg)) && msg) {
+                                            std::string utf8 = WideToUtf8(msg);
+                                            CoTaskMemFree(msg);
+                                            HandleBridgeMessage(utf8);
                                         }
                                         return S_OK;
                                     }).Get(),
                                 nullptr);
 
-                            ResizeWebView();
-                            std::wstring html = Utf8ToWide(LoadEmbeddedHtml());
-                            g_webview->NavigateToString(html.c_str());
+                            std::string html = LoadEmbeddedHtml();
+                            if (!html.empty()) {
+                                std::wstring whtml = Utf8ToWide(html);
+                                g_webview->NavigateToString(whtml.c_str());
+                            }
                             return S_OK;
                         }).Get());
-                return S_OK;
             }).Get());
 }
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_NCCALCSIZE:
-            if (wParam == TRUE) return 0;  // Frameless window, full client area
+            if (wParam == TRUE) return 0;
             break;
-
+        case WM_GETMINMAXINFO: {
+            auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
+            mmi->ptMinTrackSize.x = kMinW;
+            mmi->ptMinTrackSize.y = kMinH;
+            return 0;
+        }
         case WM_NCHITTEST: {
             POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-            ScreenToClient(hwnd, &pt);
             RECT rc{};
-            GetClientRect(hwnd, &rc);
-            constexpr int border = 6;
-            bool left = pt.x < border;
-            bool right = pt.x >= rc.right - border;
-            bool top = pt.y < border;
-            bool bottom = pt.y >= rc.bottom - border;
+            GetWindowRect(hwnd, &rc);
+            constexpr int kBorder = 6;
+            bool left = pt.x < rc.left + kBorder;
+            bool right = pt.x >= rc.right - kBorder;
+            bool top = pt.y < rc.top + kBorder;
+            bool bottom = pt.y >= rc.bottom - kBorder;
             if (top && left) return HTTOPLEFT;
             if (top && right) return HTTOPRIGHT;
             if (bottom && left) return HTBOTTOMLEFT;
@@ -329,18 +817,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             if (bottom) return HTBOTTOM;
             return HTCLIENT;
         }
-
-        case WM_GETMINMAXINFO: {
-            auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
-            mmi->ptMinTrackSize.x = 680;
-            mmi->ptMinTrackSize.y = 540;
-            return 0;
-        }
-
         case WM_SIZE:
             ResizeWebView();
             return 0;
-
         case WM_DESTROY:
             if (g_controller) {
                 g_controller->Close();
@@ -355,10 +834,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
 }  // namespace
 
-int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
+int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
     HANDLE mutex = CreateMutexW(nullptr, TRUE, kMutexName);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (HWND existing = FindWindowW(kWindowClass, nullptr)) {
+        HWND existing = FindWindowW(kWindowClass, nullptr);
+        if (existing) {
             if (IsIconic(existing)) ShowWindow(existing, SW_RESTORE);
             SetForegroundWindow(existing);
         }
@@ -366,46 +848,49 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         return 0;
     }
 
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    Gdiplus::GdiplusStartupInput gdipIn;
+    Gdiplus::GdiplusStartup(&g_gdipToken, &gdipIn, nullptr);
 
-    WNDCLASSEXW wc{};
-    wc.cbSize = sizeof(wc);
+    WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = WndProc;
-    wc.hInstance = hInstance;
+    wc.hInstance = hInst;
+    wc.lpszClassName = kWindowClass;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hbrBackground = CreateSolidBrush(RGB(10, 10, 10));
-    wc.lpszClassName = kWindowClass;
     RegisterClassExW(&wc);
 
-    int w = 980, h = 720;
-    int sx = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
-    int sy = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
+    int screenW = GetSystemMetrics(SM_CXSCREEN);
+    int screenH = GetSystemMetrics(SM_CYSCREEN);
+    int x = (screenW - kDefaultW) / 2;
+    int y = (screenH - kDefaultH) / 2;
 
     g_hwnd = CreateWindowExW(
-        WS_EX_APPWINDOW,
-        kWindowClass,
-        kWindowTitle,
+        0, kWindowClass, L"MacOS Dock Studio",
         WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
-        sx, sy, w, h,
-        nullptr, nullptr, hInstance, nullptr);
+        x, y, kDefaultW, kDefaultH,
+        nullptr, nullptr, hInst, nullptr);
 
-    // Windows 11 dark titlebar + native rounded corners
-    BOOL dark = TRUE;
-    DwmSetWindowAttribute(g_hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
-    DWORD corner = 2 /* DWMWCP_ROUND */;
-    DwmSetWindowAttribute(g_hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+    if (g_hwnd) {
+        BOOL dark = TRUE;
+        DwmSetWindowAttribute(g_hwnd, 20, &dark, sizeof(dark));
+        int cornerPref = 2;  // DWMWCP_ROUND
+        DwmSetWindowAttribute(g_hwnd, 33, &cornerPref, sizeof(cornerPref));
+        COLORREF borderCol = RGB(38, 38, 38);
+        DwmSetWindowAttribute(g_hwnd, 34, &borderCol, sizeof(borderCol));
 
-    ShowWindow(g_hwnd, nCmdShow);
-    UpdateWindow(g_hwnd);
-    InitWebView(g_hwnd);
+        ShowWindow(g_hwnd, nCmdShow);
+        UpdateWindow(g_hwnd);
+        InitWebView2();
 
-    MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0)) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+        MSG msg{};
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
     }
 
+    if (g_gdipToken) Gdiplus::GdiplusShutdown(g_gdipToken);
     CoUninitialize();
     if (mutex) CloseHandle(mutex);
     return 0;

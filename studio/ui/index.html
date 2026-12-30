@@ -17,6 +17,7 @@
   --accent-text: #0A0A0A;
   --edge-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.14);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -79,6 +80,15 @@ html, body {
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text-1);
+}
+
+.brand-ver {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--surface-1);
 }
 
 .conn-pill {
@@ -197,6 +207,17 @@ html, body {
   opacity: 0.85;
 }
 
+.nav-badge {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
 .sidebar-footer {
   margin-top: auto;
   padding-top: 12px;
@@ -207,7 +228,7 @@ html, body {
 }
 
 .btn-secondary {
-  height: 36px;
+  height: 34px;
   padding: 0 12px;
   border: none;
   border-radius: var(--radius-sm);
@@ -220,7 +241,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -229,9 +250,15 @@ html, body {
   background: var(--surface-3);
 }
 
+.btn-secondary.sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
 .btn-primary {
-  height: 36px;
-  padding: 0 16px;
+  height: 34px;
+  padding: 0 14px;
   border: none;
   border-radius: var(--radius-sm);
   background: var(--accent);
@@ -242,13 +269,19 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   cursor: pointer;
   transition: opacity 0.15s ease;
 }
 
 .btn-primary:hover {
   opacity: 0.9;
+}
+
+.btn-primary.sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
 }
 
 /* Workspace */
@@ -262,14 +295,14 @@ html, body {
 
 /* Live Dock Preview Stage */
 .preview-stage {
-  padding: 16px 24px 20px;
+  padding: 14px 24px 16px;
   border-bottom: 1px solid var(--border-subtle);
   background:
-    radial-gradient(600px 140px at 50% 100%, rgba(255, 255, 255, 0.045), transparent 72%),
+    radial-gradient(640px 150px at 50% 100%, rgba(255, 255, 255, 0.045), transparent 72%),
     var(--bg-canvas);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
@@ -277,32 +310,59 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+}
+
+.preview-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .preview-title {
   font-size: 12px;
-  font-weight: 500;
-  color: var(--text-2);
+  font-weight: 600;
+  color: var(--text-1);
 }
 
 .preview-meta {
   font-size: 11px;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .preview-viewport {
-  height: 112px;
+  height: 126px;
   border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, #161616 0%, #0E0E0E 100%);
+  background: linear-gradient(180deg, #171717 0%, #0D0D0D 100%);
   box-shadow: var(--edge-highlight);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 12px;
-  overflow: hidden;
+  padding: 0 16px 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
   position: relative;
+}
+
+.preview-viewport::-webkit-scrollbar {
+  height: 4px;
+}
+
+.preview-viewport::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border-radius: 2px;
 }
 
 .preview-grid {
@@ -315,12 +375,23 @@ html, body {
   pointer-events: none;
 }
 
+.preview-hint {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  font-size: 10px;
+  color: var(--text-3);
+  pointer-events: none;
+  z-index: 2;
+}
+
 .dock-sim {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
   transition: padding 0.15s ease, border-radius 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  flex-shrink: 0;
 }
 
 .dock-icons {
@@ -339,6 +410,26 @@ html, body {
   transform-origin: bottom center;
 }
 
+.dock-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  background: rgba(24, 24, 24, 0.96);
+  color: var(--text-1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 10;
+}
+
+.dock-app:hover .dock-tooltip {
+  opacity: 1;
+}
+
 .dock-tile {
   display: flex;
   align-items: center;
@@ -349,11 +440,29 @@ html, body {
   overflow: hidden;
 }
 
+.dock-tile img {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.dock-app.has-custom .dock-tile::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-1);
+  box-shadow: 0 0 0 1.5px rgba(10, 10, 10, 0.85);
+}
+
 .dock-dot {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: rgba(242, 242, 242, 0.85);
+  background: rgba(242, 242, 242, 0.88);
   position: absolute;
   bottom: -6px;
 }
@@ -432,13 +541,20 @@ html, body {
 
 .section {
   display: none;
-  max-width: 720px;
+  max-width: 760px;
   flex-direction: column;
   gap: 16px;
 }
 
 .section.active {
   display: flex;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .section-title {
@@ -463,6 +579,9 @@ html, body {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .row {
@@ -514,7 +633,7 @@ html, body {
 }
 
 .slider-val {
-  width: 44px;
+  width: 46px;
   text-align: right;
   font-size: 12px;
   font-weight: 500;
@@ -555,6 +674,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   height: 22px;
   display: inline-block;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .switch input {
@@ -605,7 +725,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 .seg-btn {
   height: 28px;
-  padding: 0 12px;
+  padding: 0 11px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -615,6 +735,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
 }
 
 .seg-btn:hover {
@@ -625,6 +746,309 @@ input[type="range"]::-webkit-slider-thumb:hover {
   background: var(--surface-3);
   color: var(--text-1);
   box-shadow: var(--edge-highlight);
+}
+
+/* Visual Tray Strip Editor */
+.tray-strip-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tray-strip-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tray-chip {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.tray-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text-2);
+}
+
+.tray-chip.on {
+  background: var(--surface-2);
+  color: var(--text-1);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: var(--edge-highlight);
+}
+
+.tray-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.tray-chip.on .tray-chip-dot {
+  background: var(--text-1);
+}
+
+/* Custom App Icons Grid & Editor */
+.apps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+  padding: 8px;
+}
+
+.app-card {
+  padding: 12px 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.app-card:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.app-card.selected {
+  background: var(--surface-2);
+  border-color: var(--text-1);
+}
+
+.app-card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: var(--edge-highlight);
+}
+
+.app-card-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.app-card-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-1);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.app-card-sub {
+  font-size: 10px;
+  color: var(--text-3);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.app-card-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.app-run-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-2);
+}
+
+/* Inline Icon Customizer Panel */
+.icon-editor {
+  margin: 4px 8px 8px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.icon-editor.open {
+  display: flex;
+}
+
+.editor-top {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.editor-canvas-wrap {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  background:
+    linear-gradient(135deg, #1E1E1E 0%, #111111 100%);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.editor-canvas-wrap canvas {
+  width: 72px;
+  height: 72px;
+  display: block;
+}
+
+.editor-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor-app-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.editor-app-exe {
+  font-size: 11px;
+  color: var(--text-3);
+  font-family: "Cascadia Mono", Consolas, monospace;
+}
+
+.editor-file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.editor-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.editor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.editor-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.swatch:hover {
+  transform: scale(1.08);
+}
+
+.swatch.active {
+  border-color: var(--text-1);
+  box-shadow: 0 0 0 2px var(--bg-canvas), 0 0 0 3.5px var(--text-1);
+}
+
+.color-input {
+  width: 28px;
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.hex-input {
+  width: 78px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  outline: none;
+  user-select: text;
+}
+
+.hex-input:focus {
+  border-color: var(--text-1);
+}
+
+.editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.editor-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Modules grid */
@@ -690,6 +1114,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   transform: translateY(8px);
   pointer-events: none;
   transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 99;
 }
 
 .toast.show {
@@ -729,6 +1154,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
           <line x1="7" y1="16" x2="17" y2="16"/>
         </svg>
         <span>MacOS Dock Studio</span>
+        <span class="brand-ver">1.2.9</span>
       </div>
       <div class="conn-pill" id="connPill">
         <span class="conn-dot"></span>
@@ -773,6 +1199,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
       <button class="nav-item" data-tab="icons">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
         <span>Иконки</span>
+        <span class="nav-badge" id="navIconsBadge">0</span>
       </button>
       <button class="nav-item" data-tab="tooltips">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
@@ -793,14 +1220,27 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
     <!-- Workspace -->
     <main class="workspace">
-      <!-- Live Interactive Dock Preview -->
+      <!-- Real Live Interactive Dock Preview -->
       <section class="preview-stage">
         <div class="preview-header">
-          <span class="preview-title">Живое превью дока</span>
-          <span class="preview-meta" id="previewMeta">48 px · pad 8×9 · ×1.45</span>
+          <div class="preview-left">
+            <span class="preview-title">Настоящий док</span>
+            <span class="preview-meta" id="previewMeta">Загрузка приложений…</span>
+          </div>
+          <div class="preview-actions">
+            <button class="btn-secondary sm" id="btnRefreshApps" title="Пересканировать запущенные и закреплённые приложения">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span>Обновить</span>
+            </button>
+            <button class="btn-primary sm" id="btnQuickCustomIcon">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span>Кастомная иконка</span>
+            </button>
+          </div>
         </div>
         <div class="preview-viewport" id="previewViewport">
           <div class="preview-grid"></div>
+          <span class="preview-hint">Нажмите на любую иконку в доке, чтобы заменить её или настроить заливку</span>
           <div class="dock-sim" id="dockSim">
             <div class="dock-icons" id="dockIcons"></div>
             <div class="dock-divider" id="dockTrayDiv"></div>
@@ -997,14 +1437,27 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
         <!-- 3. TRAY & CLOCK -->
         <section class="section" id="tab-tray">
-          <h1 class="section-title">Встроенный трей и часы</h1>
+          <h1 class="section-title">Настройка трея и часов</h1>
+
+          <div class="card tray-strip-card">
+            <div class="row-label">Быстрое переключение элементов трея</div>
+            <div class="row-desc">Нажимайте на элементы, чтобы мгновенно показать или скрыть их в доке</div>
+            <div class="tray-strip-bar" id="trayChipBar">
+              <button class="tray-chip" data-tray-chip="trayDivider"><span class="tray-chip-dot"></span><span>Разделитель</span></button>
+              <button class="tray-chip" data-tray-chip="showSettingsTrayIcon"><span class="tray-chip-dot"></span><span>Кнопка Studio</span></button>
+              <button class="tray-chip" data-tray-chip="showLanguage"><span class="tray-chip-dot"></span><span>Раскладка (РУС)</span></button>
+              <button class="tray-chip" data-tray-chip="showMicrophone"><span class="tray-chip-dot"></span><span>Микрофон</span></button>
+              <button class="tray-chip" data-tray-chip="showNetwork"><span class="tray-chip-dot"></span><span>Сеть</span></button>
+              <button class="tray-chip" data-tray-chip="showVolume"><span class="tray-chip-dot"></span><span>Громкость</span></button>
+            </div>
+          </div>
 
           <div class="card">
-            <div class="card-header">Компоновка трея</div>
+            <div class="card-header">Компоновка и отображение</div>
             <div class="row">
               <div class="row-info">
                 <div class="row-label">Режим системного трея</div>
-                <div class="row-desc">Встроенный режим переносит трей прямо в правую часть дока</div>
+                <div class="row-desc">Встроенный переносит трей прямо в правую часть дока</div>
               </div>
               <div class="segmented" data-seg="tray">
                 <button class="seg-btn" data-opt="3">Встроенный</button>
@@ -1014,7 +1467,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
             </div>
             <div class="row">
               <div class="row-info">
-                <div class="row-label">Стиль часов</div>
+                <div class="row-label">Формат часов</div>
+                <div class="row-desc">Как выводить время и дату в правой части трея</div>
               </div>
               <div class="segmented" data-seg="clockStyle">
                 <button class="seg-btn" data-opt="0">Двухстрочный</button>
@@ -1024,51 +1478,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
             </div>
             <div class="row">
               <div class="row-info">
-                <div class="row-label">Разделитель перед треем</div>
-              </div>
-              <label class="switch"><input type="checkbox" data-key="trayDivider"><span class="switch-track"></span></label>
-            </div>
-            <div class="row">
-              <div class="row-info">
-                <div class="row-label">Иконка настроек в трее</div>
-                <div class="row-desc">Дополнительный значок для быстрого запуска MacOS Dock Studio</div>
-              </div>
-              <label class="switch"><input type="checkbox" data-key="showSettingsTrayIcon"><span class="switch-track"></span></label>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">Выборочное скрытие значков</div>
-            <div class="row">
-              <div class="row-info">
-                <div class="row-label">Скрыть индикатор раскладки</div>
-                <div class="row-desc">РУС / ENG (NonActivatableStack)</div>
-              </div>
-              <label class="switch"><input type="checkbox" data-key="trayHideLanguage"><span class="switch-track"></span></label>
-            </div>
-            <div class="row">
-              <div class="row-info">
-                <div class="row-label">Скрыть значок сети</div>
-                <div class="row-desc">Wi-Fi / Ethernet в кнопке Центра управления</div>
-              </div>
-              <label class="switch"><input type="checkbox" data-key="trayHideNetwork"><span class="switch-track"></span></label>
-            </div>
-            <div class="row">
-              <div class="row-info">
-                <div class="row-label">Скрыть значок громкости</div>
-              </div>
-              <label class="switch"><input type="checkbox" data-key="trayHideVolume"><span class="switch-track"></span></label>
-            </div>
-            <div class="row">
-              <div class="row-info">
-                <div class="row-label">Скрыть индикатор микрофона</div>
-                <div class="row-desc">Микрофон / конфиденциальность (MainStack)</div>
-              </div>
-              <label class="switch"><input type="checkbox" data-key="trayHideMicrophone"><span class="switch-track"></span></label>
-            </div>
-            <div class="row">
-              <div class="row-info">
-                <div class="row-label">Показ скрытых значков (^)</div>
+                <div class="row-label">Скрытые значки (стрелка ^)</div>
+                <div class="row-desc">Как показывать кнопку скрытых значков трея</div>
               </div>
               <div class="segmented" data-seg="trayHiddenReveal">
                 <button class="seg-btn" data-opt="2">Как в Win 11</button>
@@ -1076,12 +1487,136 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 <button class="seg-btn" data-opt="1">Наведение</button>
               </div>
             </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Разделитель перед треем</div>
+                <div class="row-desc">Тонкая вертикальная линия между иконками и треем</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-key="trayDivider"><span class="switch-track"></span></label>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Кнопка настроек Studio в трее</div>
+                <div class="row-desc">Монохромная иконка шестерёнки рядом со стрелкой трея</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-key="showSettingsTrayIcon"><span class="switch-track"></span></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">Что показывать в трее</div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Индикатор раскладки (РУС / ENG)</div>
+                <div class="row-desc">Выключите, чтобы скрыть языковой стек</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-inv-key="trayHideLanguage"><span class="switch-track"></span></label>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Значок сети (Wi-Fi / Ethernet)</div>
+                <div class="row-desc">Сетевой индикатор в кнопке Центра управления</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-inv-key="trayHideNetwork"><span class="switch-track"></span></label>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Значок громкости</div>
+                <div class="row-desc">Индикатор звука в системном трее</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-inv-key="trayHideVolume"><span class="switch-track"></span></label>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Индикатор микрофона</div>
+                <div class="row-desc">Значок конфиденциальности при использовании микрофона</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-inv-key="trayHideMicrophone"><span class="switch-track"></span></label>
+            </div>
           </div>
         </section>
 
-        <!-- 4. ICONS -->
+        <!-- 4. ICONS & CUSTOMIZER -->
         <section class="section" id="tab-icons">
-          <h1 class="section-title">Иконки и Squircle</h1>
+          <div class="section-head">
+            <h1 class="section-title">Иконки и кастомизация</h1>
+            <button class="btn-secondary sm" id="btnRefreshAppsTab">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span>Обновить приложения</span>
+            </button>
+          </div>
+
+          <!-- Custom App Icons Manager -->
+          <div class="card">
+            <div class="card-header">
+              <span>Кастомные иконки приложений в доке</span>
+              <span class="preview-meta" id="customIconsCount">0 приложений</span>
+            </div>
+            <div class="apps-grid" id="appsGrid"></div>
+
+            <!-- Inline Editor for selected app -->
+            <div class="icon-editor" id="iconEditor">
+              <div class="editor-top">
+                <div class="editor-canvas-wrap">
+                  <canvas id="iconPreviewCanvas" width="256" height="256"></canvas>
+                </div>
+                <div class="editor-meta">
+                  <div class="editor-app-title" id="edAppTitle">Приложение</div>
+                  <div class="editor-app-exe" id="edAppExe">app.exe</div>
+                  <div class="editor-file-row">
+                    <button class="btn-secondary sm" id="btnPickIcon">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                      <span>Выбрать файл иконки…</span>
+                    </button>
+                    <button class="btn-secondary sm" id="btnClearPickedFile">Исходная иконка</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="editor-controls">
+                <div class="editor-row">
+                  <span class="editor-label">Режим заливки</span>
+                  <div class="segmented" id="edModeSeg">
+                    <button class="seg-btn" data-mode="auto">Авто</button>
+                    <button class="seg-btn" data-mode="full">На всю плитку</button>
+                    <button class="seg-btn" data-mode="tile">Своя заливка</button>
+                    <button class="seg-btn" data-mode="raw">Без плитки</button>
+                  </div>
+                </div>
+
+                <div class="editor-row" id="edFillRow">
+                  <span class="editor-label">Цвет заливки подложки</span>
+                  <div class="swatch-row" id="edSwatches">
+                    <button class="swatch" data-color="#181818" style="background:#181818" title="Графит"></button>
+                    <button class="swatch" data-color="#262626" style="background:#262626" title="Тёмный сланец"></button>
+                    <button class="swatch" data-color="#F2F2F2" style="background:#F2F2F2" title="Светлая плитка"></button>
+                    <button class="swatch" data-color="#1E293B" style="background:#1E293B" title="Глубокий синий"></button>
+                    <button class="swatch" data-color="#172554" style="background:#172554" title="Индиго"></button>
+                    <button class="swatch" data-color="#14532D" style="background:#14532D" title="Изумруд"></button>
+                    <button class="swatch" data-color="#450A0A" style="background:#450A0A" title="Бордо"></button>
+                    <input type="color" class="color-input" id="edColorPicker" value="#1E1E1E" title="Свой цвет">
+                    <input type="text" class="hex-input" id="edColorHex" value="#1E1E1E" maxlength="7">
+                  </div>
+                </div>
+
+                <div class="editor-row">
+                  <span class="editor-label">Масштаб рисунка</span>
+                  <div class="slider-wrap">
+                    <input type="range" min="55" max="130" value="88" id="edScaleSlider">
+                    <span class="slider-val" id="edScaleVal">88%</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="editor-actions">
+                <button class="btn-secondary sm" id="btnResetAppIcon">Сбросить для этого приложения</button>
+                <div class="editor-actions-right">
+                  <button class="btn-secondary sm" id="btnCloseEditor">Закрыть</button>
+                  <button class="btn-primary sm" id="btnApplyAppIcon">Применить к доку</button>
+                </div>
+              </div>
+            </div>
+          </div>
 
           <div class="card">
             <div class="card-header">Сквиркл-плитки</div>
@@ -1211,7 +1746,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
           </div>
         </section>
 
-        <!-- 6. MODULES (EXTENSIBLE ARCHITECTURE) -->
+        <!-- 6. MODULES -->
         <section class="section" id="tab-modules">
           <h1 class="section-title">Модули дока</h1>
 
@@ -1234,18 +1769,18 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
             <div class="module-card">
               <div class="module-top">
-                <span class="module-name">Медиа-виджет</span>
-                <span class="module-state">Слот готов</span>
+                <span class="module-name">Кастомные иконки</span>
+                <span class="module-state active" id="modCustomIconsBadge">Активен</span>
               </div>
-              <p class="module-desc">Компактная обложка трека и управление воспроизведением прямо в правой секции дока.</p>
+              <p class="module-desc">Запекание 256×256 PNG с заливкой, масштабом и подменой файла иконки для любого приложения в доке.</p>
             </div>
 
             <div class="module-card">
               <div class="module-top">
-                <span class="module-name">Стеки и папки</span>
+                <span class="module-name">Медиа-виджет</span>
                 <span class="module-state">Слот готов</span>
               </div>
-              <p class="module-desc">Веерное раскрытие папок «Загрузки» и «Документы» рядом с Корзиной.</p>
+              <p class="module-desc">Компактная обложка трека и управление воспроизведением прямо в правой секции дока.</p>
             </div>
           </div>
         </section>
@@ -1299,19 +1834,23 @@ const DEFAULT_STATE = {
   leftCorner: 0
 };
 
+const FALLBACK_APPS = [
+  { id: 'explorer.exe', name: 'Проводник', exePath: 'C:\\Windows\\explorer.exe', iconUrl: '', isPinned: true, isRunning: true, svg: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4 10h16"/>' },
+  { id: 'chrome.exe', name: 'Chrome', exePath: 'chrome.exe', iconUrl: '', isPinned: true, isRunning: true, svg: '<circle cx="12" cy="12" r="8"/><line x1="4" y1="12" x2="20" y2="12"/><path d="M12 4a12 12 0 0 1 0 16"/>' },
+  { id: 'steam.exe', name: 'Steam', exePath: 'steam.exe', iconUrl: '', isPinned: true, isRunning: true, svg: '<circle cx="15" cy="9" r="3"/><circle cx="8" cy="16" r="2.5"/><line x1="10" y1="14" x2="13" y2="11"/>' },
+  { id: 'telegram.exe', name: 'Telegram', exePath: 'telegram.exe', iconUrl: '', isPinned: true, isRunning: true, svg: '<polygon points="21 4 3 11 10 14 13 21 21 4"/>' },
+  { id: 'code.exe', name: 'VS Code', exePath: 'code.exe', iconUrl: '', isPinned: true, isRunning: false, svg: '<polyline points="8 8 4 12 8 16"/><polyline points="16 8 20 12 16 16"/><line x1="14" y1="6" x2="10" y2="18"/>' }
+];
+
 let state = { ...DEFAULT_STATE };
+let dockApps = [];
+let customIcons = {}; // { [appId]: { mode, bgColor, scale, sourcePreview, bakedPreview, bakedPath, customFilePath } }
+let selectedAppId = null;
+let editorDraft = null;
+let pendingBakeAppId = null;
 let pendingPatch = {};
 let patchTimer = null;
 let isNative = !!(window.chrome && window.chrome.webview);
-
-const APPS = [
-  { id: 'finder', label: 'Проводник', running: true, circle: false, svg: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4 10h16"/>' },
-  { id: 'browser', label: 'Браузер', running: true, circle: false, svg: '<circle cx="12" cy="12" r="8"/><line x1="4" y1="12" x2="20" y2="12"/><path d="M12 4a12 12 0 0 1 0 16"/>' },
-  { id: 'steam', label: 'Steam', running: true, circle: true, svg: '<circle cx="15" cy="9" r="3"/><circle cx="8" cy="16" r="2.5"/><line x1="10" y1="14" x2="13" y2="11"/>' },
-  { id: 'tg', label: 'Telegram', running: true, circle: true, svg: '<polygon points="21 4 3 11 10 14 13 21 21 4"/>' },
-  { id: 'code', label: 'Код', running: false, circle: false, svg: '<polyline points="8 8 4 12 8 16"/><polyline points="16 8 20 12 16 16"/><line x1="14" y1="6" x2="10" y2="18"/>' },
-  { id: 'trash', label: 'Корзина', running: false, circle: false, isTrash: true, svg: '<polyline points="4 7 20 7"/><path d="M7 7l1 13h8l1-13"/><path d="M9 7V4h6v3"/>' }
-];
 
 function postNative(payload) {
   if (isNative) {
@@ -1324,7 +1863,7 @@ function showToast(msg) {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(showToast._id);
-  showToast._id = setTimeout(() => t.classList.remove('show'), 1800);
+  showToast._id = setTimeout(() => t.classList.remove('show'), 2000);
 }
 
 function setConnection(connected, label) {
@@ -1339,6 +1878,11 @@ function setConnection(connected, label) {
   }
 }
 
+function switchTab(tabName) {
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + tabName));
+}
+
 function schedulePatch(key, val) {
   pendingPatch[key] = val;
   if (patchTimer) return;
@@ -1346,8 +1890,34 @@ function schedulePatch(key, val) {
     const batch = { ...pendingPatch };
     pendingPatch = {};
     patchTimer = null;
-    postNative({ type: 'patch', data: batch });
+    postNative({ type: 'patchSettings', data: batch });
   }, 16);
+}
+
+function formatClock() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  return {
+    time: `${hh}:${mm}`,
+    date: `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`
+  };
+}
+
+function syncTrayChips() {
+  const map = {
+    trayDivider: !!state.trayDivider,
+    showSettingsTrayIcon: !!state.showSettingsTrayIcon,
+    showLanguage: !state.trayHideLanguage,
+    showMicrophone: !state.trayHideMicrophone,
+    showNetwork: !state.trayHideNetwork,
+    showVolume: !state.trayHideVolume
+  };
+  document.querySelectorAll('[data-tray-chip]').forEach(btn => {
+    btn.classList.toggle('on', !!map[btn.dataset.trayChip]);
+  });
 }
 
 function syncControlsFromState() {
@@ -1363,13 +1933,31 @@ function syncControlsFromState() {
     const k = el.dataset.key;
     if (k in state) el.checked = !!state[k];
   });
+  document.querySelectorAll('input[type="checkbox"][data-inv-key]').forEach(el => {
+    const k = el.dataset.invKey;
+    if (k in state) el.checked = !state[k];
+  });
   document.querySelectorAll('[data-seg]').forEach(seg => {
     const k = seg.dataset.seg;
     seg.querySelectorAll('.seg-btn').forEach(btn => {
       btn.classList.toggle('active', Number(btn.dataset.opt) === Number(state[k]));
     });
   });
+  syncTrayChips();
   renderDockPreview();
+}
+
+function getEffectiveApps() {
+  const base = dockApps.length ? dockApps : FALLBACK_APPS;
+  let list = [...base];
+  if (!state.explorerFirst) {
+    const idx = list.findIndex(a => a.id === 'explorer.exe');
+    if (idx === 0 && list.length > 1) {
+      const [exp] = list.splice(0, 1);
+      list.push(exp);
+    }
+  }
+  return list;
 }
 
 function renderDockPreview(hoverIdx = -1) {
@@ -1379,11 +1967,11 @@ function renderDockPreview(hoverIdx = -1) {
   const trayEl = document.getElementById('dockTray');
   const meta = document.getElementById('previewMeta');
 
-  const iconPx = Math.round(32 + (state.size / 100) * 26);
+  const iconPx = Math.round(32 + (state.size / 100) * 22);
   const padX = Math.max(4, Math.round(state.paddingH));
   const padY = Math.max(4, Math.round(state.paddingV));
   const gap = Math.max(2, Math.round(state.spacing));
-  const magFactor = 1 + state.magnification / 100;
+  const magFactor = 1 + (state.magnification / 100) * 0.7;
   const radius = Math.round((iconPx + padY * 2) * 0.28);
 
   const bgAlpha = state.dockBackground === 4 ? 0 : (state.dockOpacity / 100) * 0.85;
@@ -1398,13 +1986,25 @@ function renderDockPreview(hoverIdx = -1) {
   dock.style.backdropFilter = `blur(${Math.round(state.dockBlur * 0.22)}px)`;
   iconsEl.style.gap = `${gap}px`;
 
-  meta.textContent = `${iconPx} px · pad ${state.paddingH}×${state.paddingV} · ×${magFactor.toFixed(2)}`;
+  const apps = getEffectiveApps();
+  const displayItems = [...apps];
+  if (state.recycleBin) {
+    displayItems.push({
+      id: '__trash__',
+      name: 'Корзина',
+      isRunning: false,
+      isTrash: true,
+      svg: '<polyline points="4 7 20 7"/><path d="M7 7l1 13h8l1-13"/><path d="M9 7V4h6v3"/>'
+    });
+  }
 
-  const visibleApps = APPS.filter(a => !(a.isTrash && !state.recycleBin));
+  const runningCount = apps.filter(a => a.isRunning).length;
+  meta.textContent = `${apps.length} прил. (${runningCount} запущено) · ${iconPx} px · ×${(1 + state.magnification / 100).toFixed(2)}`;
+
   const tileRadius = state.squircleIcons ? `${Math.round(iconPx * (state.tileCornerRadius / 100))}px` : '4px';
 
   iconsEl.innerHTML = '';
-  visibleApps.forEach((app, idx) => {
+  displayItems.forEach((app, idx) => {
     let sc = 1;
     if (hoverIdx >= 0 && state.magnification > 0) {
       const dist = Math.abs(idx - hoverIdx);
@@ -1415,10 +2015,26 @@ function renderDockPreview(hoverIdx = -1) {
       }
     }
 
+    const custom = !app.isTrash ? customIcons[app.id] : null;
     const wrap = document.createElement('div');
-    wrap.className = 'dock-app';
+    wrap.className = 'dock-app' + (custom ? ' has-custom' : '');
     wrap.style.transform = `scale(${sc.toFixed(3)})`;
     wrap.onmouseenter = () => renderDockPreview(idx);
+    if (!app.isTrash) {
+      wrap.onclick = () => {
+        switchTab('icons');
+        openIconEditor(app.id);
+      };
+    }
+
+    if (state.tooltips) {
+      const tip = document.createElement('div');
+      tip.className = 'dock-tooltip';
+      tip.textContent = app.name;
+      tip.style.fontSize = `${Math.max(10, Math.min(14, state.tooltipFontSize - 2))}px`;
+      tip.style.borderRadius = `${Math.round(state.tooltipRadius * 0.25)}px`;
+      wrap.appendChild(tip);
+    }
 
     const tile = document.createElement('div');
     tile.className = 'dock-tile';
@@ -1426,23 +2042,37 @@ function renderDockPreview(hoverIdx = -1) {
     tile.style.height = `${iconPx}px`;
     tile.style.borderRadius = tileRadius;
 
-    if (state.squircleIcons) {
-      if (app.circle && state.smartCircleFill) {
-        tile.style.background = 'linear-gradient(145deg, #3A3A3A 0%, #1F1F1F 100%)';
-        tile.style.boxShadow = 'inset 0 1px 0 rgba(255,255,255,0.16)';
-      } else {
-        tile.style.background = isLight ? '#222222' : '#262626';
-        tile.style.boxShadow = 'inset 0 1px 0 rgba(255,255,255,0.10)';
-      }
-    } else {
+    if (custom && custom.bakedPreview) {
       tile.style.background = 'transparent';
+      tile.style.boxShadow = 'none';
+      const img = document.createElement('img');
+      img.src = custom.bakedPreview;
+      img.style.width = '100%';
+      img.style.height = '100%';
+      tile.appendChild(img);
+    } else if (app.iconUrl) {
+      if (state.squircleIcons) {
+        tile.style.background = isLight ? 'rgba(255,255,255,0.86)' : '#242424';
+        tile.style.boxShadow = 'inset 0 1px 0 rgba(255,255,255,0.12)';
+      } else {
+        tile.style.background = 'transparent';
+      }
+      const img = document.createElement('img');
+      img.src = app.iconUrl;
+      const pct = state.squircleIcons ? '74%' : '92%';
+      img.style.width = pct;
+      img.style.height = pct;
+      tile.appendChild(img);
+    } else {
+      tile.style.background = state.squircleIcons ? '#262626' : 'transparent';
+      tile.style.boxShadow = state.squircleIcons ? 'inset 0 1px 0 rgba(255,255,255,0.10)' : 'none';
+      const svgSize = Math.round(iconPx * 0.54);
+      tile.innerHTML = `<svg width="${svgSize}" height="${svgSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${app.svg || '<rect x="5" y="5" width="14" height="14" rx="3"/>'}</svg>`;
     }
 
-    const svgSize = Math.round(iconPx * 0.54);
-    tile.innerHTML = `<svg width="${svgSize}" height="${svgSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${app.svg}</svg>`;
     wrap.appendChild(tile);
 
-    if (app.running && state.indicators !== 3) {
+    if (app.isRunning && state.indicators !== 3) {
       const dot = document.createElement('div');
       dot.className = 'dock-dot';
       if (state.indicators === 2) {
@@ -1461,12 +2091,13 @@ function renderDockPreview(hoverIdx = -1) {
   trayEl.style.display = integrated ? 'flex' : 'none';
 
   if (integrated) {
+    const clk = formatClock();
     let html = '';
     if (state.trayHiddenReveal !== 1) {
       html += `<span class="tray-glyph" title="Скрытые значки"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg></span>`;
     }
     if (state.showSettingsTrayIcon) {
-      html += `<span class="tray-glyph" title="MacOS Dock Studio"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><line x1="7" y1="16" x2="17" y2="16"/></svg></span>`;
+      html += `<span class="tray-glyph" title="MacOS Dock Studio"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>`;
     }
     if (!state.trayHideLanguage) {
       html += `<span class="tray-glyph">РУС</span>`;
@@ -1482,26 +2113,258 @@ function renderDockPreview(hoverIdx = -1) {
     }
     const inline = Number(state.clockStyle) === 1;
     html += `<div class="tray-clock ${inline ? 'inline' : ''}">
-      <span class="tray-clock-time">15:04</span>
-      <span class="tray-clock-date">Ср, 30 дек</span>
+      <span class="tray-clock-time">${clk.time}</span>
+      <span class="tray-clock-date">${clk.date}</span>
     </div>`;
     trayEl.innerHTML = html;
   }
 }
 
+// ---------- Custom App Icons Grid & Canvas Baker ----------
+
+function renderAppsGrid() {
+  const grid = document.getElementById('appsGrid');
+  const countEl = document.getElementById('customIconsCount');
+  const navBadge = document.getElementById('navIconsBadge');
+  const apps = getEffectiveApps();
+  const customCount = Object.keys(customIcons).length;
+
+  countEl.textContent = `${apps.length} в доке · ${customCount} кастом.`;
+  navBadge.textContent = customCount > 0 ? String(customCount) : String(apps.length);
+
+  grid.innerHTML = '';
+  apps.forEach(app => {
+    const custom = customIcons[app.id];
+    const card = document.createElement('div');
+    card.className = 'app-card' + (selectedAppId === app.id ? ' selected' : '');
+    card.onclick = () => openIconEditor(app.id);
+
+    if (custom) {
+      const b = document.createElement('span');
+      b.className = 'app-card-badge';
+      b.textContent = 'Кастом';
+      card.appendChild(b);
+    }
+
+    const iconBox = document.createElement('div');
+    iconBox.className = 'app-card-icon';
+    const src = (custom && custom.bakedPreview) || app.iconUrl;
+    if (src) {
+      const img = document.createElement('img');
+      img.src = src;
+      iconBox.appendChild(img);
+    } else {
+      iconBox.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${app.svg || '<rect x="5" y="5" width="14" height="14" rx="3"/>'}</svg>`;
+    }
+    card.appendChild(iconBox);
+
+    const nm = document.createElement('div');
+    nm.className = 'app-card-name';
+    nm.textContent = app.name;
+    card.appendChild(nm);
+
+    const sub = document.createElement('div');
+    sub.className = 'app-card-sub';
+    sub.innerHTML = `${app.isRunning ? '<span class="app-run-dot"></span>Запущено' : 'Закреплено'}`;
+    card.appendChild(sub);
+
+    grid.appendChild(card);
+  });
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function renderEditorCanvas() {
+  const canvas = document.getElementById('iconPreviewCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!editorDraft) return;
+
+  const mode = editorDraft.mode || 'tile';
+  const radius = Math.round(W * (state.tileCornerRadius / 100));
+  const scale = (editorDraft.scale || 88) / 100;
+
+  const drawArtwork = (img) => {
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    if (mode === 'tile' || mode === 'full') {
+      drawRoundedRectPath(ctx, 0, 0, W, H, radius);
+      ctx.clip();
+    }
+    if (mode === 'tile') {
+      const bg = editorDraft.bgColor || '#1E1E1E';
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      // Subtle top sheen
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, 'rgba(255,255,255,0.12)');
+      grad.addColorStop(0.45, 'rgba(255,255,255,0)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.18)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    if (img) {
+      if (mode === 'full') {
+        const cover = Math.max(W / img.width, H / img.height) * scale;
+        const dw = img.width * cover;
+        const dh = img.height * cover;
+        ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      } else {
+        const fit = Math.min(W / img.width, H / img.height) * (mode === 'tile' ? 0.72 * scale : scale);
+        const dw = img.width * fit;
+        const dh = img.height * fit;
+        ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      }
+    }
+
+    if (mode === 'tile' || mode === 'full') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 3;
+      drawRoundedRectPath(ctx, 1.5, 1.5, W - 3, H - 3, Math.max(2, radius - 1.5));
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const srcUrl = editorDraft.sourcePreview;
+  if (srcUrl) {
+    const img = new Image();
+    img.onload = () => drawArtwork(img);
+    img.src = srcUrl;
+  } else {
+    drawArtwork(null);
+  }
+}
+
+function syncEditorUI() {
+  if (!editorDraft) return;
+  document.querySelectorAll('#edModeSeg .seg-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === editorDraft.mode);
+  });
+  const fillRow = document.getElementById('edFillRow');
+  fillRow.style.display = editorDraft.mode === 'tile' ? 'flex' : 'none';
+
+  document.getElementById('edColorPicker').value = editorDraft.bgColor || '#1E1E1E';
+  document.getElementById('edColorHex').value = (editorDraft.bgColor || '#1E1E1E').toUpperCase();
+  document.querySelectorAll('#edSwatches .swatch').forEach(s => {
+    s.classList.toggle('active', s.dataset.color.toLowerCase() === (editorDraft.bgColor || '').toLowerCase());
+  });
+
+  document.getElementById('edScaleSlider').value = editorDraft.scale;
+  document.getElementById('edScaleVal').textContent = `${editorDraft.scale}%`;
+  renderEditorCanvas();
+}
+
+function openIconEditor(appId) {
+  const apps = getEffectiveApps();
+  const app = apps.find(a => a.id === appId);
+  if (!app) return;
+  selectedAppId = appId;
+  const existing = customIcons[appId];
+  editorDraft = {
+    appId: app.id,
+    name: app.name,
+    mode: existing ? existing.mode : 'tile',
+    bgColor: existing ? existing.bgColor : '#1E1E1E',
+    scale: existing ? existing.scale : 92,
+    sourcePreview: (existing && existing.sourcePreview) || app.iconUrl || '',
+    customFilePath: (existing && existing.customFilePath) || ''
+  };
+  document.getElementById('edAppTitle').textContent = app.name;
+  document.getElementById('edAppExe').textContent = app.id;
+  document.getElementById('iconEditor').classList.add('open');
+  renderAppsGrid();
+  syncEditorUI();
+  document.getElementById('iconEditor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function buildCustomIconsManifest() {
+  // Format per line: exe|fullPath|scalePercent|ignoreSquircle(1/0)
+  const lines = [];
+  Object.entries(customIcons).forEach(([appId, cfg]) => {
+    if (!cfg || !cfg.bakedPath) return;
+    const ignoreSq = (cfg.mode === 'auto') ? 0 : 1;
+    const sc = Math.round(cfg.scale || 100);
+    lines.push(`${appId}|${cfg.bakedPath}|${sc}|${ignoreSq}`);
+  });
+  return lines.join('\n');
+}
+
+function persistCustomIcons() {
+  // Save lightweight JSON (without duplicating huge base64 if needed, keep bakedPreview for fast Studio UI reload)
+  postNative({
+    type: 'saveCustomIcons',
+    data: customIcons,
+    manifest: buildCustomIconsManifest()
+  });
+  renderAppsGrid();
+  renderDockPreview();
+}
+
+// ---------- Event Listeners ----------
+
 document.getElementById('dockIcons').addEventListener('mouseleave', () => renderDockPreview(-1));
 
 // Tabs
 document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+// Preview header actions
+document.getElementById('btnRefreshApps').addEventListener('click', () => {
+  postNative({ type: 'getDockApps' });
+  showToast('Список приложений обновлён');
+});
+document.getElementById('btnRefreshAppsTab').addEventListener('click', () => {
+  postNative({ type: 'getDockApps' });
+  showToast('Список приложений обновлён');
+});
+document.getElementById('btnQuickCustomIcon').addEventListener('click', () => {
+  switchTab('icons');
+  const apps = getEffectiveApps();
+  if (apps.length) openIconEditor(selectedAppId || apps[0].id);
+});
+
+// Tray visual quick chips
+document.querySelectorAll('[data-tray-chip]').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    const chip = btn.dataset.trayChip;
+    if (chip === 'trayDivider' || chip === 'showSettingsTrayIcon') {
+      state[chip] = !state[chip];
+      schedulePatch(chip, state[chip]);
+    } else if (chip === 'showLanguage') {
+      state.trayHideLanguage = !state.trayHideLanguage;
+      schedulePatch('trayHideLanguage', state.trayHideLanguage);
+    } else if (chip === 'showMicrophone') {
+      state.trayHideMicrophone = !state.trayHideMicrophone;
+      schedulePatch('trayHideMicrophone', state.trayHideMicrophone);
+    } else if (chip === 'showNetwork') {
+      state.trayHideNetwork = !state.trayHideNetwork;
+      schedulePatch('trayHideNetwork', state.trayHideNetwork);
+    } else if (chip === 'showVolume') {
+      state.trayHideVolume = !state.trayHideVolume;
+      schedulePatch('trayHideVolume', state.trayHideVolume);
+    }
+    syncControlsFromState();
   });
 });
 
-// Bind controls
+// Bind standard controls
 document.querySelectorAll('input[type="range"][data-key]').forEach(el => {
   el.addEventListener('input', () => {
     const k = el.dataset.key;
@@ -1510,6 +2373,7 @@ document.querySelectorAll('input[type="range"][data-key]').forEach(el => {
     const v = document.querySelector(`[data-val="${k}"]`);
     if (v) v.textContent = val + (v.dataset.unit || '');
     renderDockPreview();
+    if (editorDraft && k === 'tileCornerRadius') renderEditorCanvas();
     schedulePatch(k, val);
   });
 });
@@ -1519,6 +2383,18 @@ document.querySelectorAll('input[type="checkbox"][data-key]').forEach(el => {
     const k = el.dataset.key;
     const val = el.checked;
     state[k] = val;
+    syncTrayChips();
+    renderDockPreview();
+    schedulePatch(k, val);
+  });
+});
+
+document.querySelectorAll('input[type="checkbox"][data-inv-key]').forEach(el => {
+  el.addEventListener('change', () => {
+    const k = el.dataset.invKey;
+    const val = !el.checked;
+    state[k] = val;
+    syncTrayChips();
     renderDockPreview();
     schedulePatch(k, val);
   });
@@ -1538,40 +2414,180 @@ document.querySelectorAll('[data-seg]').forEach(seg => {
   });
 });
 
-// Window & Toolbar buttons
-document.getElementById('dragRegion').addEventListener('mousedown', e => {
-  if (e.button === 0) postNative({ type: 'window', action: 'drag' });
+// Custom Icon Editor controls
+document.querySelectorAll('#edModeSeg .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!editorDraft) return;
+    editorDraft.mode = btn.dataset.mode;
+    syncEditorUI();
+  });
 });
-document.getElementById('btnMin').addEventListener('click', () => postNative({ type: 'window', action: 'minimize' }));
-document.getElementById('btnMax').addEventListener('click', () => postNative({ type: 'window', action: 'maximize' }));
-document.getElementById('btnClose').addEventListener('click', () => postNative({ type: 'window', action: 'close' }));
+
+document.querySelectorAll('#edSwatches .swatch').forEach(sw => {
+  sw.addEventListener('click', () => {
+    if (!editorDraft) return;
+    editorDraft.bgColor = sw.dataset.color;
+    syncEditorUI();
+  });
+});
+
+document.getElementById('edColorPicker').addEventListener('input', e => {
+  if (!editorDraft) return;
+  editorDraft.bgColor = e.target.value;
+  syncEditorUI();
+});
+
+document.getElementById('edColorHex').addEventListener('change', e => {
+  if (!editorDraft) return;
+  const v = e.target.value.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+    editorDraft.bgColor = v;
+    syncEditorUI();
+  }
+});
+
+document.getElementById('edScaleSlider').addEventListener('input', e => {
+  if (!editorDraft) return;
+  editorDraft.scale = Number(e.target.value);
+  document.getElementById('edScaleVal').textContent = `${editorDraft.scale}%`;
+  renderEditorCanvas();
+});
+
+document.getElementById('btnPickIcon').addEventListener('click', () => {
+  if (!editorDraft) return;
+  if (isNative) {
+    postNative({ type: 'pickIconFile', appId: editorDraft.appId });
+  } else {
+    showToast('Выбор файла доступен в приложении MacOS Dock Studio');
+  }
+});
+
+document.getElementById('btnClearPickedFile').addEventListener('click', () => {
+  if (!editorDraft) return;
+  const app = getEffectiveApps().find(a => a.id === editorDraft.appId);
+  editorDraft.sourcePreview = app ? app.iconUrl : '';
+  editorDraft.customFilePath = '';
+  renderEditorCanvas();
+});
+
+document.getElementById('btnCloseEditor').addEventListener('click', () => {
+  document.getElementById('iconEditor').classList.remove('open');
+  selectedAppId = null;
+  editorDraft = null;
+  renderAppsGrid();
+});
+
+document.getElementById('btnResetAppIcon').addEventListener('click', () => {
+  if (!editorDraft) return;
+  delete customIcons[editorDraft.appId];
+  persistCustomIcons();
+  const app = getEffectiveApps().find(a => a.id === editorDraft.appId);
+  if (app) openIconEditor(app.id);
+  showToast('Иконка сброшена к стандартной');
+});
+
+document.getElementById('btnApplyAppIcon').addEventListener('click', () => {
+  if (!editorDraft) return;
+  const canvas = document.getElementById('iconPreviewCanvas');
+  const dataUrl = canvas.toDataURL('image/png');
+  const appId = editorDraft.appId;
+
+  customIcons[appId] = {
+    mode: editorDraft.mode,
+    bgColor: editorDraft.bgColor,
+    scale: editorDraft.scale,
+    sourcePreview: editorDraft.sourcePreview,
+    customFilePath: editorDraft.customFilePath,
+    bakedPreview: dataUrl,
+    bakedPath: (customIcons[appId] && customIcons[appId].bakedPath) || ''
+  };
+
+  if (isNative) {
+    pendingBakeAppId = appId;
+    postNative({ type: 'saveBakedIcon', appId, pngBase64: dataUrl });
+  } else {
+    renderAppsGrid();
+    renderDockPreview();
+    showToast('Иконка обновлена в превью');
+  }
+});
+
+// Window & Toolbar buttons (unified main.cpp protocol)
+document.getElementById('dragRegion').addEventListener('mousedown', e => {
+  if (e.button === 0) postNative({ type: 'windowControl', action: 'drag' });
+});
+document.getElementById('btnMin').addEventListener('click', () => postNative({ type: 'windowControl', action: 'minimize' }));
+document.getElementById('btnMax').addEventListener('click', () => postNative({ type: 'windowControl', action: 'maximize' }));
+document.getElementById('btnClose').addEventListener('click', () => postNative({ type: 'windowControl', action: 'close' }));
 document.getElementById('btnReload').addEventListener('click', () => {
   postNative({ type: 'reload' });
+  postNative({ type: 'getDockApps' });
   showToast('Макет дока перезагружен');
 });
 document.getElementById('btnReset').addEventListener('click', () => {
   state = { ...DEFAULT_STATE };
   syncControlsFromState();
-  postNative({ type: 'reset' });
+  postNative({ type: 'resetSettings' });
   showToast('Настройки сброшены');
 });
+
+// Live ticking clock
+setInterval(() => {
+  const clkEl = document.querySelector('.tray-clock-time');
+  const dtEl = document.querySelector('.tray-clock-date');
+  if (clkEl && dtEl) {
+    const clk = formatClock();
+    clkEl.textContent = clk.time;
+    dtEl.textContent = clk.date;
+  }
+}, 10000);
 
 // Receive messages from C++ WebView2 host
 if (isNative) {
   window.chrome.webview.addEventListener('message', ev => {
     const msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
     if (!msg || !msg.type) return;
-    if (msg.type === 'init') {
+
+    if (msg.type === 'settings') {
       if (msg.data) state = { ...DEFAULT_STATE, ...msg.data };
       syncControlsFromState();
       setConnection(!!msg.connected, msg.connected ? 'Синхронизация активна' : 'Локальный конфиг');
-    } else if (msg.type === 'status') {
+    } else if (msg.type === 'synced' || msg.type === 'pong') {
+      setConnection(!!msg.connected, msg.connected ? 'Синхронизация активна' : 'Локальный конфиг');
+    } else if (msg.type === 'dockApps') {
+      dockApps = Array.isArray(msg.apps) ? msg.apps : [];
+      renderAppsGrid();
+      renderDockPreview();
+    } else if (msg.type === 'customIcons') {
+      customIcons = (msg.data && typeof msg.data === 'object') ? msg.data : {};
+      renderAppsGrid();
+      renderDockPreview();
+    } else if (msg.type === 'iconPicked') {
+      if (!msg.cancelled && editorDraft && msg.appId === editorDraft.appId && msg.preview) {
+        editorDraft.sourcePreview = msg.preview;
+        editorDraft.customFilePath = msg.filePath || '';
+        renderEditorCanvas();
+        showToast('Файл иконки загружен');
+      }
+    } else if (msg.type === 'bakedIconSaved') {
+      if (msg.ok && msg.appId && customIcons[msg.appId]) {
+        customIcons[msg.appId].bakedPath = msg.path;
+        persistCustomIcons();
+        showToast('Иконка применена к доку');
+      } else {
+        showToast('Не удалось сохранить иконку');
+      }
+    } else if (msg.type === 'customIconsSaved') {
       setConnection(!!msg.connected, msg.connected ? 'Синхронизация активна' : 'Локальный конфиг');
     }
   });
-  postNative({ type: 'ready' });
+
+  postNative({ type: 'getSettings' });
+  postNative({ type: 'getCustomIcons' });
+  postNative({ type: 'getDockApps' });
 } else {
   syncControlsFromState();
+  renderAppsGrid();
   setConnection(false, 'Превью-режим');
 }
 </script>
