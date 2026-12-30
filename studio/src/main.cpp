@@ -908,10 +908,17 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow) {
     Gdiplus::GdiplusStartupInput gdipIn;
     Gdiplus::GdiplusStartup(&g_gdipToken, &gdipIn, nullptr);
 
+    HICON hIconBig = static_cast<HICON>(LoadImageW(
+        hInst, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, 256, 256, LR_DEFAULTCOLOR));
+    HICON hIconSmall = static_cast<HICON>(LoadImageW(
+        hInst, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR));
+
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInst;
     wc.lpszClassName = kWindowClass;
+    wc.hIcon = hIconBig ? hIconBig : LoadIconW(hInst, MAKEINTRESOURCEW(IDI_APP_ICON));
+    wc.hIconSm = hIconSmall ? hIconSmall : wc.hIcon;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hbrBackground = CreateSolidBrush(RGB(10, 10, 10));
     RegisterClassExW(&wc);
@@ -928,6 +935,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow) {
         nullptr, nullptr, hInst, nullptr);
 
     if (g_hwnd) {
+        if (wc.hIcon) SendMessageW(g_hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(wc.hIcon));
+        if (wc.hIconSm) SendMessageW(g_hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(wc.hIconSm));
         BOOL dark = TRUE;
         DwmSetWindowAttribute(g_hwnd, 20, &dark, sizeof(dark));
         int cornerPref = 2;  // DWMWCP_ROUND
