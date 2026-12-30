@@ -2200,6 +2200,8 @@ function renderEditorCanvas() {
 
   const drawArtwork = (img) => {
     ctx.clearRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.save();
     if (mode === 'tile' || mode === 'full') {
       drawRoundedRectPath(ctx, 0, 0, W, H, radius);
@@ -2282,7 +2284,7 @@ function openIconEditor(appId) {
     mode: existing ? existing.mode : 'tile',
     bgColor: existing ? existing.bgColor : '#1E1E1E',
     scale: existing ? existing.scale : 92,
-    sourcePreview: (existing && existing.sourcePreview) || app.iconUrl || '',
+    sourcePreview: (existing && existing.customFilePath && existing.sourcePreview) ? existing.sourcePreview : (app.iconUrl || (existing && existing.sourcePreview) || ''),
     customFilePath: (existing && existing.customFilePath) || ''
   };
   document.getElementById('edAppTitle').textContent = app.name;

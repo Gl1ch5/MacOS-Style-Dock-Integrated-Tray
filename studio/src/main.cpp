@@ -6,6 +6,8 @@
 #include <shobjidl.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <commctrl.h>
+#include <commoncontrols.h>
 #include <commdlg.h>
 #include <objidl.h>
 #include <wrl.h>
@@ -256,9 +258,26 @@ std::string BitmapToPngDataUrl(Gdiplus::Bitmap* bmp) {
     return result;
 }
 
-// Draw HICON onto a clean 32-bit ARGB Gdiplus::Bitmap (preserving full alpha channel)
-std::string HIconToPngDataUrl(HICON hIcon, int size = 48) {
+// Draw HICON at its native resolution (up to 256x256) onto 32-bit ARGB, auto-cropping SHIL_JUMBO corner padding
+std::string HIconToPngDataUrl(HICON hIcon, int requestedSize = 0) {
     if (!hIcon) return {};
+    int size = requestedSize;
+    if (size <= 0) {
+        ICONINFO ii{};
+        if (GetIconInfo(hIcon, &ii)) {
+            BITMAP bm{};
+            if (ii.hbmColor && GetObjectW(ii.hbmColor, sizeof(bm), &bm)) {
+                size = (std::max)(bm.bmWidth, bm.bmHeight);
+            } else if (ii.hbmMask && GetObjectW(ii.hbmMask, sizeof(bm), &bm)) {
+                size = bm.bmWidth;
+            }
+            if (ii.hbmColor) DeleteObject(ii.hbmColor);
+            if (ii.hbmMask) DeleteObject(ii.hbmMask);
+        }
+        if (size < 32) size = 64;
+        if (size > 256) size = 256;
+    }
+
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bi.bmiHeader.biWidth = size;
@@ -278,8 +297,29 @@ std::string HIconToPngDataUrl(HICON hIcon, int size = 48) {
         DrawIconEx(memDc, 0, 0, hIcon, size, size, 0, nullptr, DI_NORMAL);
         SelectObject(memDc, old);
 
-        Gdiplus::Bitmap bmp(size, size, size * 4, PixelFormat32bppARGB, static_cast<BYTE*>(bits));
-        out = BitmapToPngDataUrl(&bmp);
+        const uint32_t* px = static_cast<const uint32_t*>(bits);
+        int maxX = 0, maxY = 0;
+        for (int y = 0; y < size; ++y) {
+            const uint32_t* row = px + (size_t)y * size;
+            for (int x = 0; x < size; ++x) {
+                if ((row[x] >> 24) > 8) {
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        int contentExtent = (std::max)(maxX, maxY) + 1;
+        if (size >= 128 && contentExtent >= 16 && contentExtent <= size / 2) {
+            Gdiplus::Bitmap fullBmp(size, size, size * 4, PixelFormat32bppARGB, static_cast<BYTE*>(bits));
+            Gdiplus::Bitmap cropped(contentExtent, contentExtent, PixelFormat32bppARGB);
+            Gdiplus::Graphics g(&cropped);
+            g.SetCompositingMode(Gdiplus::CompositingModeSourceCopy);
+            g.DrawImage(&fullBmp, 0, 0, 0, 0, contentExtent, contentExtent, Gdiplus::UnitPixel);
+            out = BitmapToPngDataUrl(&cropped);
+        } else {
+            Gdiplus::Bitmap bmp(size, size, size * 4, PixelFormat32bppARGB, static_cast<BYTE*>(bits));
+            out = BitmapToPngDataUrl(&bmp);
+        }
     }
     if (dib) DeleteObject(dib);
     DeleteDC(memDc);
@@ -291,10 +331,13 @@ std::string FileToPngDataUrl(const std::wstring& path) {
     if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return {};
     std::wstring low = ToLowerWide(path);
     if (low.size() >= 4 && low.substr(low.size() - 4) == L".ico") {
-        HICON hIcon = (HICON)LoadImageW(nullptr, path.c_str(), IMAGE_ICON, 128, 128, LR_LOADFROMFILE);
-        if (!hIcon) hIcon = (HICON)LoadImageW(nullptr, path.c_str(), IMAGE_ICON, 48, 48, LR_LOADFROMFILE);
+        HICON hIcon = nullptr;
+        UINT iconId = 0;
+        PrivateExtractIconsW(path.c_str(), 0, 256, 256, &hIcon, &iconId, 1, LR_DEFAULTCOLOR);
+        if (!hIcon) hIcon = (HICON)LoadImageW(nullptr, path.c_str(), IMAGE_ICON, 256, 256, LR_LOADFROMFILE);
+        if (!hIcon) hIcon = (HICON)LoadImageW(nullptr, path.c_str(), IMAGE_ICON, 128, 128, LR_LOADFROMFILE);
         if (hIcon) {
-            std::string res = HIconToPngDataUrl(hIcon, 128);
+            std::string res = HIconToPngDataUrl(hIcon, 0);
             DestroyIcon(hIcon);
             return res;
         }
@@ -336,10 +379,23 @@ std::wstring ResolveShortcutTarget(const std::wstring& lnkPath, std::wstring& ic
 
 std::string ExtractExeIconDataUrl(const std::wstring& exePath, const std::wstring& customIconLoc = L"", int iconIdx = 0) {
     HICON hIcon = nullptr;
+    UINT iconId = 0;
     if (!customIconLoc.empty()) {
         wchar_t expanded[MAX_PATH]{};
         ExpandEnvironmentStringsW(customIconLoc.c_str(), expanded, MAX_PATH);
-        ExtractIconExW(expanded, iconIdx, &hIcon, nullptr, 1);
+        PrivateExtractIconsW(expanded, iconIdx, 256, 256, &hIcon, &iconId, 1, LR_DEFAULTCOLOR);
+    }
+    if (!hIcon && !exePath.empty()) {
+        PrivateExtractIconsW(exePath.c_str(), 0, 256, 256, &hIcon, &iconId, 1, LR_DEFAULTCOLOR);
+    }
+    if (!hIcon && !exePath.empty()) {
+        SHFILEINFOW sfi{};
+        if (SHGetFileInfoW(exePath.c_str(), 0, &sfi, sizeof(sfi), SHGFI_SYSICONINDEX)) {
+            ComPtr<IImageList> imgList;
+            if (SUCCEEDED(SHGetImageList(SHIL_JUMBO, IID_PPV_ARGS(&imgList))) && imgList) {
+                imgList->GetIcon(sfi.iIcon, ILD_TRANSPARENT, &hIcon);
+            }
+        }
     }
     if (!hIcon) {
         SHFILEINFOW sfi{};
@@ -348,7 +404,7 @@ std::string ExtractExeIconDataUrl(const std::wstring& exePath, const std::wstrin
         }
     }
     if (!hIcon) return {};
-    std::string url = HIconToPngDataUrl(hIcon, 48);
+    std::string url = HIconToPngDataUrl(hIcon, 0);
     DestroyIcon(hIcon);
     return url;
 }
