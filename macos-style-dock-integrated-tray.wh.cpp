@@ -16112,7 +16112,8 @@ std::atomic<HWND> g_trayHwnd{nullptr};
 std::wstring GetStudioDir() {
     PWSTR local = nullptr;
     std::wstring dir;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) {
+    static constexpr GUID kLocalAppDataId = {0xF1B32785, 0x6FBA, 0x4FCF, {0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91}};
+    if (SUCCEEDED(SHGetKnownFolderPath(kLocalAppDataId, 0, nullptr, &local))) {
         dir = std::wstring(local) + L"\\MacOSDock";
         CoTaskMemFree(local);
         CreateDirectoryW(dir.c_str(), nullptr);
