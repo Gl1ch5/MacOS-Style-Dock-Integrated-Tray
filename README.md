@@ -1,53 +1,35 @@
-# MacOS Style Dock — Integrated Tray & Studio Edition (`v1.2.8-studio`)
+# MacOS Style Dock — Integrated Tray & Studio Edition (`v1.3.3-studio`)
 
 Modified fork of the [Windhawk MacOS Style Dock](https://windhawk.net/mods/macos-style-dock) mod by [Zach Vaughn (`zachvdev/MacOS-Style-Dock`)](https://github.com/zachvdev/MacOS-Style-Dock), enhanced with:
-- **MacOS Dock Studio (`studio/`)** — an ultra-lightweight native **C++20 Win32 + system WebView2** settings application styled in **Obsidian Mono**, with **0 MB background RAM** (exits completely on close), **live 2-way Named Pipe sync** (`\\.\pipe\MacOSDockIPC`), an interactive dock preview, right-click (**ПКМ**) dock menu entry, and a toggleable monochrome system tray icon.
-- **Integrated Windows 11 System Tray** embedded directly into the macOS dock with a clean vertical divider.
-- **macOS Stacked / Inline Clock**, **selective system tray icon hiding**, **Smart Circle Fill** for circular icons (Steam, Telegram), tightened dock symmetry, and **full Russian UI localization**.
+- **MacOS Dock Studio (`studio/`)** — an ultra-lightweight native **C++20 Win32 + system WebView2** settings application styled in **Obsidian Mono**, with **0 MB background RAM** (exits completely on close), **live 2-way Named Pipe sync** (`\\.\pipe\MacOSDockIPC`), real live dock preview, interactive **Module Hub**, and **RU / EN** localization.
+- **Automatic Native SMTC Media Player (Now Playing)** embedded directly into the dock left of the integrated system tray, automatically detecting any playing audio (Spotify, Yandex Music, Chrome/YouTube, Telegram, VLC, etc.) with cover art and monochrome playback controls.
+- **Integrated Windows 11 System Tray & 6 Clock Styles** — Stacked, Inline, Time Only, Mono Pill, Vertical Stack, and Stock Windows, plus seconds, weekday toggle, font size, font weight, and selective tray icon hiding.
+- **Custom 256×256 App Icons & Smart Circle Fill** — live icon extractor/baker with tile fill, scale control, and custom PNG replacement.
 
 ---
 
 ## Preview
 
-### Integrated System Tray & Stacked macOS Clock
-![Integrated Tray & Stacked Clock](screenshots/01_dock_canonical_stacked.webp)
+### MacOS Dock Studio — Geometry & Live Dock Preview
+![MacOS Dock Studio — Geometry & Live Preview](docs/screenshots/studio-geometry.png)
 
-### Dock Magnification & Popup Preview
-![Dock Magnification & Popup](screenshots/02_dock_magnify_and_popup.webp)
-
-### Stacked vs Inline Clock Styles
-![Clock Variants Comparison](screenshots/03_clock_variants_compare.webp)
-
-### Smart Circle Fill (Before / After)
-![Smart Circle Fill Comparison](screenshots/04_icon_fill_fix_compare.webp)
+### MacOS Dock Studio — Custom 256×256 App Icons
+![MacOS Dock Studio — Custom App Icons](docs/screenshots/studio-icons.png)
 
 ---
 
-## What's New in `v1.2.8-studio`
+## What's New (`v1.3.0` – `v1.3.3-studio`)
 
-- **MacOS Dock Studio (`studio/`)**:
-  - Standalone C++20 Win32 + system **WebView2** app (`dock-settings.exe`) with single-file embedded HTML (`RCDATA`) and **Obsidian Mono** monochrome dark graphite UI.
-  - **Zero background memory**: only runs while the settings window is open; closes completely on exit.
-  - **Live 2-way IPC sync**: communicates with the Windhawk mod in `explorer.exe` over `\\.\pipe\MacOSDockIPC` (`PING`, `GET`, `PATCH`, `RESET`, `RELOAD`) and persists overrides to `%LOCALAPPDATA%\MacOSDock\config.json`.
-  - **Two entry points**:
-    1. Right-click (**ПКМ**) context menu (`MenuFlyout`) on the dock divider or dock plate.
-    2. Optional monochrome **system tray icon** (`Shell_NotifyIconW`, toggleable via `showSettingsTrayIcon`).
-  - **Modular architecture**: includes a dedicated **Модули** section ready for upcoming dock widgets and extensions.
-
-## Included from `v1.2.7-tray`
-
-- **Integrated Windows 11 System Tray**: Embeds the native `SystemTrayFrame` into the right side of the macOS dock, separated from pinned/running apps and Trash by a clean vertical divider.
-- **macOS Clock Formatting**: Supports both **Stacked** (2-line time + date, e.g. `11:56 / Вт, 29 дек`) and **Inline** clock layouts.
-- **Selective System Tray Icon Hiding**: Independently hide or keep individual Windows 11 tray elements without breaking flyouts (`hideLanguage`, `hideMicrophone`, `hideNetwork`, `hideVolume`, `hiddenReveal`).
-- **Smart Circle Fill (`TryBuildCircleBadge`)**: Fixes circular icons (Steam, Telegram) to fill macOS squircles cleanly with smooth full-bleed gradients and 256px spike bridging, while preserving multi-color icons on clean tiles.
-- **Tightened Dock Geometry**: Symmetric padding (`paddingHorizontal=8`, `paddingVertical=9`) and snug right-edge tray spacing (`kIntegratedTrayPadRight=-12.0f`, `kIntegratedTrayDividerGap=4.0f`).
-- **Full Russian Localization**: All Windhawk settings groups and descriptions translated into natural Russian while keeping YAML setting keys compatible.
-
----
+- **6 Clock Styles & Typography**: Stacked, Inline, Time Only, Mono Pill (`Consolas`), Vertical Stack (`HH` over `MM`), and Stock Windows — plus live seconds tick, weekday toggle, font size (`10–18 px`), and weight (Regular / SemiBold / Bold).
+- **Automatic Native SMTC Media Player (Now Playing)**: Built directly inside `explorer.exe` via Windows `GlobalSystemMediaTransportControlsSessionManager` (zero helper processes). Auto-hides when nothing is playing, supports **Full / Compact / Controls Only** modes, configurable pill width, **Hide when paused**, hard clip protection, and automatic width capping so it never overlaps the tray or overflows the screen.
+- **Interactive Module Hub (`Modules`)**: One-click On/Off toggles and quick jump buttons to configure each module, plus reserved slots for upcoming combined mods.
+- **Full `RU / EN` Localization**: Toggle directly from the sidebar footer.
+- **Hi-Res 256×256 Custom Icon Baker**: Extracts native `PrivateExtractIconsW` / `SHIL_JUMBO` artwork with high-quality smoothing and saves custom tiles to `custom-icons.list`.
+- **Auto-Scale Live Preview**: The interactive dock preview inside Studio scales smoothly to fit any window width.
 
 ## Installation
 
-### 1. Windhawk Mod (`v1.2.8-studio`)
+### 1. Windhawk Mod (`v1.3.2-studio`)
 1. Install [Windhawk](https://windhawk.net/).
 2. Create a new local mod (or open your existing `MacOS Style Dock` mod in **Edit** mode).
 3. Replace the source code with `macos-style-dock-integrated-tray.wh.cpp` and click **Compile Mod**.
@@ -61,10 +43,10 @@ cd MacOS-Style-Dock-Integrated-Tray
 .\studio\build.ps1
 ```
 
-The script automatically downloads the `Microsoft.Web.WebView2` NuGet SDK, compiles a static `dock-settings.exe`, and installs it to:
+The script compiles a standalone `dock-settings.exe` and installs it to:
 `%LOCALAPPDATA%\MacOSDock\dock-settings.exe`
 
-Right-click the dock divider/background or click the monochrome tray icon to open **MacOS Dock Studio**.
+Open **MacOS Dock Studio** by clicking the monochrome gear icon in the integrated dock tray or via right-click (**ПКМ**) on the dock divider/background.
 
 ---
 
@@ -72,9 +54,3 @@ Right-click the dock divider/background or click the monochrome tray icon to ope
 
 - Based on [MacOS Style Dock](https://github.com/zachvdev/MacOS-Style-Dock) by Zach Vaughn.
 - Licensed under **GNU General Public License v3.0** (`LICENSE`).
-
-## MacOS Dock Studio
-
-![MacOS Dock Studio — Geometry](docs/screenshots/studio-geometry.png)
-
-![MacOS Dock Studio — Custom Icons](docs/screenshots/studio-icons.png)
