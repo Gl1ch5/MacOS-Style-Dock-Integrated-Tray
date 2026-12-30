@@ -1238,6 +1238,95 @@ input[type="range"]::-webkit-slider-thumb:hover {
   color: var(--text-3);
 }
 
+
+.dock-sim {
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+}
+.lang-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  margin-bottom: 8px;
+}
+.lang-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.lang-btn.active {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
+.module-card {
+  cursor: pointer;
+  transition: background .14s ease, transform .14s ease, box-shadow .14s ease;
+}
+.module-card:hover {
+  background: var(--surface-2);
+}
+.module-card.is-disabled {
+  opacity: 0.62;
+}
+.module-card.is-slot {
+  opacity: 0.72;
+  cursor: default;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+.module-card.is-slot:hover {
+  background: var(--surface-1);
+}
+.module-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.module-cfg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background .14s ease;
+}
+.module-cfg-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.module-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@keyframes cardFlash {
+  0% { box-shadow: 0 0 0 2px rgba(242, 242, 242, 0.65); }
+  100% { box-shadow: var(--edge-highlight); }
+}
+.card-highlight {
+  animation: cardFlash 1.1s ease;
+}
+.media-card-anchor {
+  scroll-margin-top: 16px;
+}
+
 /* Toast */
 .toast {
   position: fixed;
@@ -1293,7 +1382,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
           <line x1="7" y1="16" x2="17" y2="16"/>
         </svg>
         <span>MacOS Dock Studio</span>
-        <span class="brand-ver">1.2.9</span>
+        <span class="brand-ver">1.3.1</span>
       </div>
       <div class="conn-pill" id="connPill">
         <span class="conn-dot"></span>
@@ -1350,6 +1439,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
       </button>
 
       <div class="sidebar-footer">
+        <div class="lang-toggle" id="langToggle" title="Язык интерфейса / Interface language">
+          <button class="lang-btn" data-lang="ru">RU</button>
+          <button class="lang-btn" data-lang="en">EN</button>
+        </div>
         <button class="btn-secondary" id="btnReset">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
           <span>Сбросить</span>
@@ -1698,7 +1791,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
             </div>
           </div>
 
-          <div class="card">
+          <div class="card media-card-anchor" id="mediaPlayerCard">
             <div class="card-header">Медиаплеер (Now Playing)</div>
             <div class="row">
               <div class="row-info">
@@ -1982,39 +2075,113 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
         <!-- 6. MODULES -->
         <section class="section" id="tab-modules">
-          <h1 class="section-title">Модули дока</h1>
+          <div class="section-head">
+            <h1 class="section-title">Центр модулей</h1>
+            <span class="preview-meta" id="modulesActiveCount">6 активных</span>
+          </div>
 
-          <div class="modules-grid">
-            <div class="module-card">
+          <div class="modules-grid" id="modulesGrid">
+            <div class="module-card" data-mod-target="media" data-mod-toggle="mediaEnabled">
               <div class="module-top">
-                <span class="module-name">Встроенный трей</span>
-                <span class="module-state active">Активен</span>
+                <span class="module-name">Медиа-виджет</span>
+                <div class="module-top-right">
+                  <span class="module-state active" data-mod-badge="mediaEnabled">Активен</span>
+                  <label class="switch" onclick="event.stopPropagation()"><input type="checkbox" data-key="mediaEnabled"><span class="switch-track"></span></label>
+                </div>
               </div>
-              <p class="module-desc">Прямая интеграция системного трея Windows 11, часов и выборочного скрытия иконок.</p>
+              <p class="module-desc">Автоматически определяет активный звук Windows (SMTC): обложка, трек и управление рядом с треем.</p>
+              <div class="module-actions">
+                <span class="preview-meta">SMTC · Auto</span>
+                <button class="module-cfg-btn" data-open-mod="media">Настроить →</button>
+              </div>
             </div>
 
-            <div class="module-card">
+            <div class="module-card" data-mod-target="tray" data-mod-toggle="trayIntegrated">
+              <div class="module-top">
+                <span class="module-name">Встроенный трей и часы</span>
+                <div class="module-top-right">
+                  <span class="module-state active" data-mod-badge="trayIntegrated">Активен</span>
+                  <label class="switch" onclick="event.stopPropagation()"><input type="checkbox" id="modTrayToggle"><span class="switch-track"></span></label>
+                </div>
+              </div>
+              <p class="module-desc">Интеграция трея Windows 11, 6 стилей часов, секунды, типографика и скрытие значков.</p>
+              <div class="module-actions">
+                <span class="preview-meta">6 стилей часов</span>
+                <button class="module-cfg-btn" data-open-mod="tray">Настроить →</button>
+              </div>
+            </div>
+
+            <div class="module-card" data-mod-target="glass" data-mod-toggle="glassEnabled">
+              <div class="module-top">
+                <span class="module-name">Liquid Glass</span>
+                <div class="module-top-right">
+                  <span class="module-state active" data-mod-badge="glassEnabled">Активен</span>
+                  <label class="switch" onclick="event.stopPropagation()"><input type="checkbox" id="modGlassToggle"><span class="switch-track"></span></label>
+                </div>
+              </div>
+              <p class="module-desc">Живое оптическое преломление стекла по краям дока, прозрачность, размытие и рамка.</p>
+              <div class="module-actions">
+                <span class="preview-meta">Shader · D2D</span>
+                <button class="module-cfg-btn" data-open-mod="glass">Настроить →</button>
+              </div>
+            </div>
+
+            <div class="module-card" data-mod-target="icons" data-mod-toggle="squircleIcons">
+              <div class="module-top">
+                <span class="module-name">Кастомные иконки</span>
+                <div class="module-top-right">
+                  <span class="module-state active" data-mod-badge="squircleIcons">Активен</span>
+                  <label class="switch" onclick="event.stopPropagation()"><input type="checkbox" data-key="squircleIcons"><span class="switch-track"></span></label>
+                </div>
+              </div>
+              <p class="module-desc">Запекание 256×256 PNG с заливкой, масштабом и подменой файла иконки для любого приложения в доке.</p>
+              <div class="module-actions">
+                <span class="preview-meta">256×256 Hi-Res</span>
+                <button class="module-cfg-btn" data-open-mod="icons">Настроить →</button>
+              </div>
+            </div>
+
+            <div class="module-card" data-mod-target="tooltips" data-mod-toggle="tooltips">
+              <div class="module-top">
+                <span class="module-name">Подсказки и углы</span>
+                <div class="module-top-right">
+                  <span class="module-state active" data-mod-badge="tooltips">Активен</span>
+                  <label class="switch" onclick="event.stopPropagation()"><input type="checkbox" data-key="tooltips"><span class="switch-track"></span></label>
+                </div>
+              </div>
+              <p class="module-desc">Стилизованные всплывающие подписи над иконками и горячие углы экрана.</p>
+              <div class="module-actions">
+                <span class="preview-meta">Hover · Corners</span>
+                <button class="module-cfg-btn" data-open-mod="tooltips">Настроить →</button>
+              </div>
+            </div>
+
+            <div class="module-card" data-mod-target="geometry">
               <div class="module-top">
                 <span class="module-name">Живой IPC-мост</span>
                 <span class="module-state active" id="modIpcBadge">Активен</span>
               </div>
               <p class="module-desc">Канал Named Pipe между Studio и explorer.exe для мгновенного применения настроек без перезапуска.</p>
+              <div class="module-actions">
+                <span class="preview-meta">Named Pipe</span>
+                <button class="module-cfg-btn" data-open-mod="geometry">Геометрия →</button>
+              </div>
             </div>
 
-            <div class="module-card">
+            <div class="module-card is-slot">
               <div class="module-top">
-                <span class="module-name">Кастомные иконки</span>
-                <span class="module-state active" id="modCustomIconsBadge">Активен</span>
+                <span class="module-name">Менеджер окон</span>
+                <span class="module-state">Слот готов</span>
               </div>
-              <p class="module-desc">Запекание 256×256 PNG с заливкой, масштабом и подменой файла иконки для любого приложения в доке.</p>
+              <p class="module-desc">Зарезервированный слот для будущего объединённого мода управления окнами и раскладками.</p>
             </div>
 
-            <div class="module-card">
+            <div class="module-card is-slot">
               <div class="module-top">
-                <span class="module-name">Медиа-виджет</span>
-                <span class="module-state active">Активен</span>
+                <span class="module-name">Быстрые действия</span>
+                <span class="module-state">Слот готов</span>
               </div>
-              <p class="module-desc">Автоматически определяет активный звук Windows (SMTC): обложка, трек и управление прямо рядом с треем.</p>
+              <p class="module-desc">Зарезервированный слот под будущие утилиты (кастомные хоткеи, быстрый переключатель звука и т.д.).</p>
             </div>
           </div>
         </section>
@@ -2902,6 +3069,320 @@ if (isNative) {
   renderAppsGrid();
   setConnection(false, 'Превью-режим');
 }
+
+// ---------- Module Hub Controls ----------
+function syncModuleCards() {
+  const modStates = {
+    mediaEnabled: !!state.mediaEnabled,
+    trayIntegrated: Number(state.tray) === 3,
+    glassEnabled: Number(state.glassStyle) !== 3,
+    squircleIcons: !!state.squircleIcons,
+    tooltips: !!state.tooltips
+  };
+  const trayCb = document.getElementById('modTrayToggle');
+  if (trayCb) trayCb.checked = modStates.trayIntegrated;
+  const glassCb = document.getElementById('modGlassToggle');
+  if (glassCb) glassCb.checked = modStates.glassEnabled;
+
+  let activeCount = 1; // IPC bridge
+  Object.keys(modStates).forEach(k => {
+    const on = !!modStates[k];
+    if (on) activeCount++;
+    const badge = document.querySelector(`[data-mod-badge="${k}"]`);
+    if (badge) {
+      badge.classList.toggle('active', on);
+      badge.textContent = on
+        ? (currentLang === 'en' ? 'Active' : 'Активен')
+        : (currentLang === 'en' ? 'Off' : 'Выкл');
+    }
+    const card = document.querySelector(`[data-mod-toggle="${k}"]`);
+    if (card) card.classList.toggle('is-disabled', !on);
+  });
+  const countEl = document.getElementById('modulesActiveCount');
+  if (countEl) {
+    countEl.textContent = currentLang === 'en'
+      ? `${activeCount} active`
+      : `${activeCount} активных`;
+  }
+}
+
+function openModulePage(target) {
+  if (target === 'media') {
+    document.querySelector('.nav-item[data-tab="tray"]')?.click();
+    setTimeout(() => {
+      const card = document.getElementById('mediaPlayerCard');
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.remove('card-highlight');
+        void card.offsetWidth;
+        card.classList.add('card-highlight');
+      }
+    }, 60);
+    return;
+  }
+  const btn = document.querySelector(`.nav-item[data-tab="${target}"]`);
+  if (btn) btn.click();
+}
+
+document.querySelectorAll('.module-card[data-mod-target]').forEach(card => {
+  card.addEventListener('click', () => {
+    openModulePage(card.dataset.modTarget);
+  });
+});
+
+document.querySelectorAll('[data-open-mod]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    openModulePage(btn.dataset.openMod);
+  });
+});
+
+document.getElementById('modTrayToggle')?.addEventListener('change', e => {
+  state.tray = e.target.checked ? 3 : 2;
+  syncControlsFromState();
+  schedulePatch({ tray: state.tray });
+});
+
+document.getElementById('modGlassToggle')?.addEventListener('change', e => {
+  state.glassStyle = e.target.checked ? 0 : 3;
+  syncControlsFromState();
+  schedulePatch({ glassStyle: state.glassStyle });
+});
+
+// Hook syncModuleCards into syncControlsFromState
+const _origSyncControls = syncControlsFromState;
+syncControlsFromState = function() {
+  _origSyncControls();
+  syncModuleCards();
+};
+
+// ---------- Full RU / EN Localization ----------
+const EN_MAP = {
+  // Nav & Titlebar
+  'Геометрия': 'Geometry',
+  'Стекло и цвет': 'Glass & Color',
+  'Трей и часы': 'Tray & Clock',
+  'Иконки': 'Icons',
+  'Подсказки и углы': 'Tooltips & Corners',
+  'Модули': 'Modules',
+  'Сбросить': 'Reset',
+  'Настоящий док': 'Live Dock Preview',
+  'Обновить': 'Refresh',
+  'Кастомная иконка': 'Custom Icon',
+  'Нажмите на любую иконку в доке, чтобы заменить её или настроить заливку': 'Click any icon in the dock to replace it or customize its tile fill',
+  'Подключение...': 'Connecting...',
+  'Подключено': 'Connected',
+  'Автономный режим': 'Offline mode',
+  // Geometry
+  'Геометрия и анимация': 'Geometry & Animation',
+  'Размеры дока': 'Dock Sizing',
+  'Размер иконок': 'Icon size',
+  'Базовый размер значков в покое': 'Base icon size at rest',
+  'Горизонтальный отступ': 'Horizontal padding',
+  'Внутреннее поле слева и справа от края дока': 'Inner padding on left and right edges',
+  'Вертикальный отступ': 'Vertical padding',
+  'Зазор между иконками и верхом/низом панели': 'Gap above and below icons',
+  'Интервал между иконками': 'Icon spacing',
+  'Расстояние между соседними значками': 'Space between adjacent icons',
+  'Увеличение (Magnification)': 'Magnification',
+  'Масштаб при наведении': 'Hover scale',
+  'Сила увеличения иконки под курсором': 'How strongly hovered icons zoom',
+  'Радиус волны': 'Wave radius',
+  'Сколько соседних иконок реагирует на курсор': 'How many neighboring icons respond',
+  'Длительность анимации': 'Animation duration',
+  'Плавность появления, скрытия и прыжков': 'Smoothness of show, hide, and bounce',
+  'Поведение': 'Behavior',
+  'Автоскрытие дока': 'Auto-hide dock',
+  'Гибридное прячет док только при развёрнутом окне': 'Hybrid hides the dock only when a window is maximized',
+  'Гибридное': 'Hybrid',
+  'Всегда': 'Always',
+  'Выкл': 'Off',
+  // Glass
+  'Фон дока': 'Dock Background',
+  'Тема подложки': 'Backdrop theme',
+  'Светлая': 'Light',
+  'Тёмная': 'Dark',
+  'Система': 'System',
+  'Непрозрачность фона': 'Background opacity',
+  'Размытие фона': 'Background blur',
+  'Интенсивность рамки': 'Border opacity',
+  'Стиль преломления': 'Refraction style',
+  'Линза': 'Lens',
+  'Отражение': 'Reflection',
+  'Растяжение': 'Stretch',
+  'Глубина кромки': 'Rim depth',
+  'Сила преломления': 'Refraction strength',
+  'Размытие стекла': 'Glass blur',
+  // Tray & Clock & Media
+  'Настройка трея и часов': 'Tray & Clock Settings',
+  'Быстрое переключение элементов трея': 'Quick Tray Toggles',
+  'Нажимайте на элементы, чтобы мгновенно показать или скрыть их в доке': 'Click chips to instantly show or hide elements in the dock',
+  'Медиаплеер': 'Media Player',
+  'Разделитель': 'Divider',
+  'Кнопка Studio': 'Studio Button',
+  'Раскладка (РУС)': 'Language (RU/EN)',
+  'Микрофон': 'Microphone',
+  'Сеть': 'Network',
+  'Громкость': 'Volume',
+  'Компоновка и отображение': 'Layout & Display',
+  'Режим системного трея': 'System tray mode',
+  'Встроенный переносит трей прямо в правую часть дока': 'Integrated moves the tray directly into the right side of the dock',
+  'Встроенный': 'Integrated',
+  'Отдельно': 'Separate',
+  'Скрыт': 'Hidden',
+  'Скрытые значки (стрелка ^)': 'Hidden icons (^ chevron)',
+  'Как показывать кнопку скрытых значков трея': 'How to display the hidden tray icons arrow',
+  'Как в Win 11': 'Win 11 style',
+  'Стрелка': 'Chevron',
+  'Наведение': 'On hover',
+  'Разделитель перед треем': 'Divider before tray',
+  'Тонкая вертикальная линия между иконками и треем': 'Thin vertical line between dock icons and tray',
+  'Кнопка настроек Studio в трее': 'Studio gear button in tray',
+  'Монохромная иконка шестерёнки рядом со стрелкой трея': 'Monochrome gear icon next to the tray arrow',
+  'Стиль и типографика часов': 'Clock Style & Typography',
+  'В 2 строки': 'Stacked',
+  'В строку': 'Inline',
+  'Только время': 'Time only',
+  'Моно-часы': 'Mono Pill',
+  'Вертикальные': 'Vertical',
+  'Стандарт Win': 'Stock Win',
+  'Показывать секунды': 'Show seconds',
+  'Живой тик каждую секунду (ЧЧ:ММ:СС)': 'Live tick every second (HH:MM:SS)',
+  'Показывать день недели': 'Show weekday',
+  'Добавляет краткий день недели (Пн, Вт, Ср...) к дате': 'Adds short weekday name (Mon, Tue, Wed...) to date',
+  'Размер шрифта часов': 'Clock font size',
+  'Базовый кегль времени в трее': 'Base font size for tray clock',
+  'Начертание шрифта': 'Font weight',
+  'Толщина цифр времени': 'Weight of clock digits',
+  'Обычный': 'Regular',
+  'Полужирный': 'SemiBold',
+  'Жирный': 'Bold',
+  'Медиаплеер (Now Playing)': 'Media Player (Now Playing)',
+  'Авто-медиаплеер в доке': 'Auto media player in dock',
+  'Автоматически ловит любой звук (Spotify, Яндекс Музыка, Chrome, Telegram, VLC) и прячется без звука': 'Automatically detects any playing audio (Spotify, Chrome, Telegram, VLC) and hides when idle',
+  'Режим отображения': 'Display mode',
+  'Полный (обложка + трек + кнопки), Компактный или только управление': 'Full (cover + track + controls), Compact, or controls only',
+  'Полный': 'Full',
+  'Компактный': 'Compact',
+  'Кнопки': 'Controls',
+  'Ширина виджета': 'Widget width',
+  'Максимальная ширина капсулы медиаплеера в полном режиме': 'Maximum pill width in Full mode',
+  'Скрывать на паузе': 'Hide when paused',
+  'Убирать капсулу из дока, если трек поставлен на паузу': 'Hide the pill from the dock when playback is paused',
+  'Что показывать в трее': 'Visible Tray Items',
+  'Индикатор раскладки (РУС / ENG)': 'Language indicator (RU / ENG)',
+  'Выключите, чтобы скрыть языковой стек': 'Turn off to hide the keyboard layout indicator',
+  'Значок сети (Wi-Fi / Ethernet)': 'Network icon (Wi-Fi / Ethernet)',
+  'Сетевой индикатор в кнопке Центра управления': 'Network status icon inside the tray cluster',
+  'Значок громкости': 'Volume icon',
+  'Индикатор звука в системном трее': 'Audio volume indicator in the system tray',
+  'Индикатор микрофона': 'Microphone indicator',
+  'Значок конфиденциальности при использовании микрофона': 'Privacy icon shown while microphone is in use',
+  // Icons
+  'Иконки и кастомизация': 'Icons & Customization',
+  'Обновить приложения': 'Refresh Apps',
+  'Кастомные иконки приложений в доке': 'Custom Dock App Icons',
+  'Сквиркл-плитки': 'Squircle Tiles',
+  'Плитки в стиле macOS (Squircle)': 'macOS-style Squircle tiles',
+  'Заполнение круглых иконок (Steam, Telegram) градиентом без белой рамки': 'Fill circular icons (Steam, Telegram) with a gradient without a white border',
+  'Насыщенность плиток': 'Tile vibrance',
+  'Скругление углов': 'Corner radius',
+  'Элементы дока': 'Dock Elements',
+  'Показывать Корзину': 'Show Recycle Bin',
+  'Скрыть кнопку «Пуск»': 'Hide Start button',
+  'Проводник всегда первым': 'Keep File Explorer first',
+  'Прыжок иконки при запуске': 'Bounce icon on launch',
+  'Индикаторы запущенных окон': 'Running window indicators',
+  'Точки': 'Dots',
+  'Гибрид': 'Hybrid',
+  'Полосы Win': 'Win bars',
+  'Скрыть': 'None',
+  'Сбросить для этого приложения': 'Reset for this app',
+  'Закрыть': 'Close',
+  'Применить к доку': 'Apply to dock',
+  'Масштаб рисунка': 'Artwork scale',
+  // Tooltips
+  'Всплывающие подписи': 'Tooltips',
+  'Показывать названия приложений': 'Show app names on hover',
+  'Размер шрифта': 'Font size',
+  'Скругление капсулы': 'Pill radius',
+  'Указатель (хвостик) к иконке': 'Arrow tail pointing to icon',
+  'Левый нижний угол экрана': 'Bottom-left hot corner',
+  'Просмотр задач': 'Task View',
+  'Меню Пуск': 'Start Menu',
+  // Modules
+  'Центр модулей': 'Module Hub',
+  'Медиа-виджет': 'Media Widget',
+  'Встроенный трей и часы': 'Integrated Tray & Clock',
+  'Кастомные иконки': 'Custom Icons',
+  'Живой IPC-мост': 'Live IPC Bridge',
+  'Менеджер окон': 'Window Manager',
+  'Быстрые действия': 'Quick Actions',
+  'Активен': 'Active',
+  'Слот готов': 'Slot ready',
+  'Настроить →': 'Configure →',
+  'Геометрия →': 'Geometry →',
+  '6 стилей часов': '6 clock styles',
+  'Автоматически определяет активный звук Windows (SMTC): обложка, трек и управление рядом с треем.': 'Auto-detects active Windows audio (SMTC): cover art, track info, and playback controls next to the tray.',
+  'Интеграция трея Windows 11, 6 стилей часов, секунды, типографика и скрытие значков.': 'Windows 11 tray integration, 6 clock styles, seconds, typography, and selective icon hiding.',
+  'Живое оптическое преломление стекла по краям дока, прозрачность, размытие и рамка.': 'Live optical glass refraction along dock edges, opacity, blur, and border controls.',
+  'Запекание 256×256 PNG с заливкой, масштабом и подменой файла иконки для любого приложения в доке.': 'Bakes 256×256 PNG icons with custom tile fill, scale, and file replacement for any dock app.',
+  'Стилизованные всплывающие подписи над иконками и горячие углы экрана.': 'Styled hover labels above dock icons and screen hot corners.',
+  'Канал Named Pipe между Studio и explorer.exe для мгновенного применения настроек без перезапуска.': 'Named Pipe channel between Studio and explorer.exe for instant live updates without restarts.',
+  'Зарезервированный слот для будущего объединённого мода управления окнами и раскладками.': 'Reserved slot for a future combined window & layout management module.',
+  'Зарезервированный слот под будущие утилиты (кастомные хоткеи, быстрый переключатель звука и т.д.).': 'Reserved slot for future utilities (custom hotkeys, quick audio switcher, etc.).'
+};
+
+let currentLang = localStorage.getItem('dockStudioLang') || 'ru';
+const textOrigMap = new WeakMap();
+
+function applyLanguage(lang) {
+  currentLang = (lang === 'en') ? 'en' : 'ru';
+  localStorage.setItem('dockStudioLang', currentLang);
+  document.documentElement.lang = currentLang;
+
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.lang === currentLang);
+  });
+
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const p = node.parentElement;
+      if (!p) return NodeFilter.FILTER_REJECT;
+      const tag = p.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'INPUT' || tag === 'TEXTAREA') {
+        return NodeFilter.FILTER_REJECT;
+      }
+      const val = node.nodeValue.trim();
+      return val ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    }
+  });
+
+  let node;
+  while ((node = walker.nextNode())) {
+    if (!textOrigMap.has(node)) {
+      textOrigMap.set(node, node.nodeValue);
+    }
+    const orig = textOrigMap.get(node);
+    const trimmed = orig.trim();
+    if (currentLang === 'en' && EN_MAP[trimmed]) {
+      const leading = orig.match(/^\s*/)[0];
+      const trailing = orig.match(/\s*$/)[0];
+      node.nodeValue = leading + EN_MAP[trimmed] + trailing;
+    } else if (currentLang === 'ru') {
+      node.nodeValue = orig;
+    }
+  }
+  syncModuleCards();
+}
+
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+});
+
+// Initialize language & module cards on load
+applyLanguage(currentLang);
+
 </script>
 </body>
 </html>

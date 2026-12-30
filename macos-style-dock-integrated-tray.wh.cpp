@@ -2,7 +2,7 @@
 // @id              macos-style-dock
 // @name            MacOS Style Dock
 // @description     Turns the Windows 11 taskbar into a macOS-style dock with magnifying icons, integrated system tray, and macOS-style clock
-// @version         1.3.0-studio
+// @version         1.3.1-studio
 // @author          Zach Vaughn
 // @github          https://github.com/zachvdev
 // @include         explorer.exe
@@ -3523,6 +3523,7 @@ void Stop();
 bool ShouldShow();
 Snapshot GetSnapshot();
 void SendCommand(int cmd);  // 0=Prev, 1=PlayPause, 2=Next
+void SetScreenWidthCap(float capPx);
 float ActivePillWidth();
 float ActiveBlockSpace();
 }  // namespace DockMedia
@@ -7161,6 +7162,24 @@ void FitPlate(Plate& p, std::vector<Icon> const& icons, size_t dividers) {
         Sizes z = SizesFor(icon);
         return DockWidthFor(z, icons.size(), dividers, trash) + extra + GrowthRoom(z, items);
     };
+    // Cap the integrated media pill width so the dock always fits neatly inside the screen
+    if (TrayIntegrated() && g_settings.mediaEnabled) {
+        float curMedia = DockMedia::ActiveBlockSpace();
+        float baseWithoutMedia = DockWidthFor(SizesFor(kMinFitIcon), icons.size(), dividers, trash) +
+                                 (extra - curMedia) + GrowthRoom(SizesFor(kMinFitIcon), items);
+        float maxMediaBlock = std::max(0.0f, room - baseWithoutMedia - 12.0f);
+        float maxPillW = maxMediaBlock - (g_size.dividerLeft + 10.0f);
+        float oldCap = 0.0f;
+        float curPill = DockMedia::ActivePillWidth();
+        DockMedia::SetScreenWidthCap(maxPillW < 260.0f ? std::max(0.0f, maxPillW) : 0.0f);
+        if (std::fabs(DockMedia::ActivePillWidth() - curPill) > 2.0f) {
+            MarkPlatesDirty();
+        }
+        (void)oldCap;
+    } else {
+        DockMedia::SetScreenWidthCap(0.0f);
+    }
+
     float current = g_size.icon, fit = kMinFitIcon;
     for (float icon = g_fullIcon; icon >= kMinFitIcon; icon--) {
         if (need(icon) + (icon > current ? kFitHysteresis : 0) <= room) {
@@ -11434,6 +11453,7 @@ namespace wss = winrt::Windows::Storage::Streams;
 [[clang::no_destroy]] std::wstring g_lastTrackKey;
 std::atomic<bool> g_running{false};
 std::atomic<int> g_pendingCmd{-1};  // 0=Prev, 1=PlayPause, 2=Next
+std::atomic<float> g_widthCap{0.0f};  // 0 = no cap
 HANDLE g_wakeEvent = nullptr;
 [[clang::no_destroy]] std::thread g_thread;
 
@@ -11640,17 +11660,27 @@ void SendCommand(int cmd) {
     if (g_wakeEvent) SetEvent(g_wakeEvent);
 }
 
+void SetScreenWidthCap(float capPx) {
+    g_widthCap.store(capPx > 0.0f ? capPx : 0.0f);
+}
+
 float ActivePillWidth() {
     if (!ShouldShow()) return 0.0f;
-    if (g_settings.mediaStyle == 1) return 68.0f;
-    if (g_settings.mediaStyle == 2) return 86.0f;
-    return (float)std::clamp(g_settings.mediaMaxWidth, 120, 260);
+    float desired = (g_settings.mediaStyle == 1) ? 66.0f
+                  : (g_settings.mediaStyle == 2) ? 84.0f
+                  : (float)std::clamp(g_settings.mediaMaxWidth, 120, 260);
+    float cap = g_widthCap.load();
+    if (cap > 0.0f && desired > cap) {
+        if (cap < 62.0f) return 0.0f;  // gracefully hide instead of overflowing the dock
+        return cap;
+    }
+    return desired;
 }
 
 float ActiveBlockSpace() {
     float pw = ActivePillWidth();
     if (pw <= 0.0f) return 0.0f;
-    return g_size.dividerLeft + 8.0f + pw + 6.0f;
+    return g_size.dividerLeft + 6.0f + pw + 4.0f;
 }
 
 }  // namespace DockMedia
@@ -11712,7 +11742,7 @@ void UpdatePlateMediaWidget(Plate& p, wuxc::Panel const& panel,
         pill.HorizontalAlignment(wux::HorizontalAlignment::Left);
         pill.VerticalAlignment(wux::VerticalAlignment::Top);
         pill.IsHitTestVisible(true);
-        wuxc::Canvas::SetZIndex(pill, 108);
+        wuxc::Canvas::SetZIndex(pill, 112);
 
         wuxc::Grid grid;
         grid.VerticalAlignment(wux::VerticalAlignment::Center);
@@ -11865,7 +11895,7 @@ void UpdatePlateMediaWidget(Plate& p, wuxc::Panel const& panel,
     }
 
     float pillH = std::min(38.0f, std::max(30.0f, g_size.dockHeight - 10.0f));
-    float pillX = contentRight + g_size.dividerLeft + 8.0f;
+    float pillX = contentRight + g_size.dividerLeft + 6.0f;
     float pillY = p.top + (g_size.dockHeight - pillH) / 2.0f;
     p.mediaPill.Width(pillW);
     p.mediaPill.Height(pillH);
@@ -17421,7 +17451,7 @@ void PipeServerLoop() {
 
                 std::string resp = "{\"ok\":true}";
                 if (req == "PING") {
-                    resp = "{\"ok\":true,\"version\":\"1.3.0-studio\"}";
+                    resp = "{\"ok\":true,\"version\":\"1.3.1-studio\"}";
                 } else if (req == "GET") {
                     resp = SerializeCurrentSettings();
                 } else if (req.rfind("PATCH ", 0) == 0) {
@@ -17443,6 +17473,10 @@ void PipeServerLoop() {
                     resp = "{\"ok\":true}";
                 } else if (req == "RELOAD") {
                     ApplyLiveReload();
+                    resp = "{\"ok\":true}";
+                } else if (req.rfind("MEDIA ", 0) == 0) {
+                    int cmd = atoi(req.c_str() + 6);
+                    if (cmd >= 0 && cmd <= 2) DockMedia::SendCommand(cmd);
                     resp = "{\"ok\":true}";
                 }
                 resp.push_back('\n');
