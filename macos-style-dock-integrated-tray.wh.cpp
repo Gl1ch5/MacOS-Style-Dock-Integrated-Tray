@@ -2,7 +2,7 @@
 // @id              macos-style-dock
 // @name            MacOS Style Dock
 // @description     Turns the Windows 11 taskbar into a macOS-style dock with magnifying icons, integrated system tray, and macOS-style clock
-// @version         1.2.8-studio
+// @version         1.2.9-studio
 // @author          Zach Vaughn
 // @github          https://github.com/zachvdev
 // @include         explorer.exe
@@ -16290,6 +16290,71 @@ void SaveDiskOverridesLocked() {
     MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
+
+std::wstring Utf8ToWideLocal(std::string const& s) {
+    if (s.empty()) return {};
+    int len = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    if (len <= 0) return {};
+    std::wstring out(len, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), len);
+    return out;
+}
+
+std::wstring GetCustomIconsListPath() {
+    std::wstring d = GetStudioDir();
+    return d.empty() ? L"" : (d + L"\\custom-icons.list");
+}
+
+void LoadCustomIconsFromList() {
+    std::wstring listPath = GetCustomIconsListPath();
+    if (listPath.empty()) return;
+    std::ifstream in(listPath.c_str(), std::ios::binary);
+    if (!in) return;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue;
+        size_t p1 = line.find('|');
+        if (p1 == std::string::npos) continue;
+        size_t p2 = line.find('|', p1 + 1);
+        if (p2 == std::string::npos) continue;
+        size_t p3 = line.find('|', p2 + 1);
+        std::string appStr = line.substr(0, p1);
+        std::string pathStr = line.substr(p1 + 1, p2 - p1 - 1);
+        std::string scaleStr = (p3 == std::string::npos) ? line.substr(p2 + 1) : line.substr(p2 + 1, p3 - p2 - 1);
+        std::string ignStr = (p3 == std::string::npos) ? "1" : line.substr(p3 + 1);
+        if (appStr.empty() || pathStr.empty()) continue;
+
+        std::wstring appW = Utf8ToWideLocal(appStr);
+        std::wstring pathW = Utf8ToWideLocal(pathStr);
+        if (appW.empty() || pathW.empty()) continue;
+        if (GetFileAttributesW(pathW.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+
+        int scPct = std::clamp((int)std::strtol(scaleStr.c_str(), nullptr, 10), 25, 200);
+        bool ignoreSq = (std::strtol(ignStr.c_str(), nullptr, 10) != 0);
+
+        AppIcon entry{};
+        entry.app = appW;
+        entry.exe = true;
+        entry.icon.path = pathW;
+        entry.icon.scale = scPct / 100.0f;
+        entry.icon.size = 1.0f;
+        entry.icon.ignoreSquircle = ignoreSq;
+
+        bool replaced = false;
+        for (auto& existing : g_settings.appIcons) {
+            if (_wcsicmp(existing.app.c_str(), entry.app.c_str()) == 0) {
+                existing = entry;
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) {
+            g_settings.appIcons.push_back(std::move(entry));
+        }
+    }
+}
+
 void ApplyJsonOverrides() {
     std::lock_guard<std::mutex> lock(g_jsonMutex);
     auto& s = g_settings;
@@ -16363,6 +16428,7 @@ void ApplyJsonOverrides() {
     if (auto it = g_overrides.find("leftCorner"); it != g_overrides.end()) {
         s.leftCorner = (LeftCorner)std::clamp(it->second, 0, 2);
     }
+    LoadCustomIconsFromList();
 }
 
 std::string SerializeCurrentSettings() {
@@ -16419,6 +16485,9 @@ void ApplyLiveReload() {
     bool ran = tb && RunFromWindowThread(tb, [](void*) {
         Settings old = g_settings;
         LoadSettings();
+        g_appIconSources.clear();
+        SettleIconsAgain();
+        Try(ReleaseStillIcons);
         RecolorSquircles(old);
         Try(RemovePlates);
         Try(StopTrash);
@@ -16662,7 +16731,7 @@ void PipeServerLoop() {
 
                 std::string resp = "{\"ok\":true}";
                 if (req == "PING") {
-                    resp = "{\"ok\":true,\"version\":\"1.2.8-studio\"}";
+                    resp = "{\"ok\":true,\"version\":\"1.2.9-studio\"}";
                 } else if (req == "GET") {
                     resp = SerializeCurrentSettings();
                 } else if (req.rfind("PATCH ", 0) == 0) {
