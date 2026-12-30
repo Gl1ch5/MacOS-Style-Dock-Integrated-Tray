@@ -1382,7 +1382,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
           <line x1="7" y1="16" x2="17" y2="16"/>
         </svg>
         <span>MacOS Dock Studio</span>
-        <span class="brand-ver">1.3.2</span>
+        <span class="brand-ver">1.3.3</span>
       </div>
       <div class="conn-pill" id="connPill">
         <span class="conn-dot"></span>
@@ -2308,8 +2308,9 @@ function formatClock() {
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
   const ss = String(now.getSeconds()).padStart(2, '0');
-  const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-  const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const isEn = (typeof currentLang !== 'undefined' && currentLang === 'en');
+  const days = isEn ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  const months = isEn ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
   const showSec = !!state.clockShowSeconds;
   const showDow = state.clockShowWeekday !== false;
   const time = showSec ? `${hh}:${mm}:${ss}` : `${hh}:${mm}`;
@@ -2419,7 +2420,7 @@ function renderDockPreview(hoverIdx = -1) {
   }
 
   const runningCount = apps.filter(a => a.isRunning).length;
-  meta.textContent = `${apps.length} прил. (${runningCount} запущено) · ${iconPx} px · ×${(1 + state.magnification / 100).toFixed(2)}`;
+  meta.textContent = currentLang === 'en' ? `${apps.length} apps (${runningCount} running) · ${iconPx} px · ×${(1 + state.magnification / 100).toFixed(2)}` : `${apps.length} прил. (${runningCount} запущено) · ${iconPx} px · ×${(1 + state.magnification / 100).toFixed(2)}`;
 
   const tileRadius = state.squircleIcons ? `${Math.round(iconPx * (state.tileCornerRadius / 100))}px` : '4px';
 
@@ -2547,7 +2548,7 @@ function renderDockPreview(hoverIdx = -1) {
       html += `<span class="tray-glyph" title="MacOS Dock Studio"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>`;
     }
     if (!state.trayHideLanguage) {
-      html += `<span class="tray-glyph">РУС</span>`;
+      html += `<span class="tray-glyph">${currentLang === 'en' ? 'ENG' : 'РУС'}</span>`;
     }
     if (!state.trayHideMicrophone) {
       html += `<span class="tray-glyph"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>`;
@@ -2600,7 +2601,7 @@ function renderAppsGrid() {
   const apps = getEffectiveApps();
   const customCount = Object.keys(customIcons).length;
 
-  countEl.textContent = `${apps.length} в доке · ${customCount} кастом.`;
+  countEl.textContent = currentLang === 'en' ? `${apps.length} in dock · ${customCount} custom` : `${apps.length} в доке · ${customCount} кастом.`;
   navBadge.textContent = customCount > 0 ? String(customCount) : String(apps.length);
 
   grid.innerHTML = '';
@@ -2613,7 +2614,7 @@ function renderAppsGrid() {
     if (custom) {
       const b = document.createElement('span');
       b.className = 'app-card-badge';
-      b.textContent = 'Кастом';
+      b.textContent = currentLang === 'en' ? 'Custom' : 'Кастом';
       card.appendChild(b);
     }
 
@@ -2636,7 +2637,7 @@ function renderAppsGrid() {
 
     const sub = document.createElement('div');
     sub.className = 'app-card-sub';
-    sub.innerHTML = `${app.isRunning ? '<span class="app-run-dot"></span>Запущено' : 'Закреплено'}`;
+    sub.innerHTML = currentLang === 'en' ? `${app.isRunning ? '<span class="app-run-dot"></span>Running' : 'Pinned'}` : `${app.isRunning ? '<span class="app-run-dot"></span>Запущено' : 'Закреплено'}`;
     card.appendChild(sub);
 
     grid.appendChild(card);
@@ -3030,9 +3031,9 @@ if (isNative) {
     if (msg.type === 'settings') {
       if (msg.data) state = { ...DEFAULT_STATE, ...msg.data };
       syncControlsFromState();
-      setConnection(!!msg.connected, msg.connected ? 'Синхронизация активна' : 'Локальный конфиг');
+      setConnection(!!msg.connected, msg.connected ? (currentLang === 'en' ? 'Sync active' : 'Синхронизация активна') : (currentLang === 'en' ? 'Local config' : 'Локальный конфиг'));
     } else if (msg.type === 'synced' || msg.type === 'pong') {
-      setConnection(!!msg.connected, msg.connected ? 'Синхронизация активна' : 'Локальный конфиг');
+      setConnection(!!msg.connected, msg.connected ? (currentLang === 'en' ? 'Sync active' : 'Синхронизация активна') : (currentLang === 'en' ? 'Local config' : 'Локальный конфиг'));
     } else if (msg.type === 'dockApps') {
       dockApps = Array.isArray(msg.apps) ? msg.apps : [];
       renderAppsGrid();
@@ -3057,7 +3058,7 @@ if (isNative) {
         showToast('Не удалось сохранить иконку');
       }
     } else if (msg.type === 'customIconsSaved') {
-      setConnection(!!msg.connected, msg.connected ? 'Синхронизация активна' : 'Локальный конфиг');
+      setConnection(!!msg.connected, msg.connected ? (currentLang === 'en' ? 'Sync active' : 'Синхронизация активна') : (currentLang === 'en' ? 'Local config' : 'Локальный конфиг'));
     }
   });
 
@@ -3162,6 +3163,13 @@ const EN_MAP = {
   'Геометрия': 'Geometry',
   'Геометрия и поведение': 'Geometry & Behavior',
   'Размеры и отступы': 'Dimensions & Spacing',
+  'Увеличение и анимация': 'Magnification & Animation',
+  'Синхронизация активна': 'Sync active',
+  'Локальный конфиг': 'Local config',
+  'Кастом': 'Custom',
+  'Запущено': 'Running',
+  'Закреплено': 'Pinned',
+  'Проводник': 'File Explorer',
   'Базовый масштаб дока (0–100%)': 'Base dock scale (0–100%)',
   'Отступ от краёв подложки слева и справа': 'Padding from left and right dock edges',
   'Отступ от верхнего и нижнего края подложки': 'Padding from top and bottom dock edges',
@@ -3400,6 +3408,8 @@ function applyLanguage(lang) {
     }
   }
   syncModuleCards();
+  if (typeof renderPreview === 'function') renderPreview();
+  if (typeof renderAppsGrid === 'function') renderAppsGrid();
 }
 
 document.querySelectorAll('.lang-btn').forEach(btn => {

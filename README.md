@@ -72,3 +72,9 @@ Right-click the dock divider/background or click the monochrome tray icon to ope
 
 - Based on [MacOS Style Dock](https://github.com/zachvdev/MacOS-Style-Dock) by Zach Vaughn.
 - Licensed under **GNU General Public License v3.0** (`LICENSE`).
+
+## MacOS Dock Studio
+
+![MacOS Dock Studio — Geometry](docs/screenshots/studio-geometry.png)
+
+![MacOS Dock Studio — Custom Icons](docs/screenshots/studio-icons.png)
