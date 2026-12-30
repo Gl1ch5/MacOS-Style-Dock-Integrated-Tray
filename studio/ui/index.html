@@ -519,6 +519,145 @@ html, body {
   color: var(--text-2);
 }
 
+.tray-clock.minimal {
+  align-items: center;
+  justify-content: center;
+}
+.tray-clock.mono {
+  align-items: center;
+  font-family: 'Consolas', 'Cascadia Mono', monospace;
+}
+.tray-clock.vertical {
+  align-items: center;
+  line-height: 1.02;
+}
+.tray-clock.vertical .tray-clock-date {
+  opacity: 0.78;
+}
+
+.dock-media-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-1);
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width .16s ease;
+}
+.dock-media-cover {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-1);
+}
+.dock-media-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.15;
+}
+.dock-media-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock-media-artist {
+  font-size: 9px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock-media-ctrls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  color: var(--text-1);
+}
+.dock-media-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.9;
+}
+
+.clock-style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 16px 14px;
+}
+.clock-style-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 8px 9px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-1);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.clock-style-card:hover {
+  background: var(--bg-3);
+  border-color: var(--border-2);
+  color: var(--text-1);
+}
+.clock-style-card.active {
+  background: var(--bg-3);
+  border-color: var(--text-1);
+  color: var(--text-1);
+}
+.clock-mini-preview {
+  height: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-1);
+  line-height: 1.1;
+}
+.clock-mini-preview.row-mode {
+  flex-direction: row;
+  gap: 5px;
+}
+.clock-mini-preview.mono-mode {
+  font-family: 'Consolas', 'Cascadia Mono', monospace;
+}
+.clock-mini-t {
+  font-size: 12px;
+  font-weight: 600;
+}
+.clock-mini-d {
+  font-size: 9.5px;
+  color: var(--text-2);
+}
+.clock-style-name {
+  font-size: 11px;
+  font-weight: 500;
+}
+
 /* Scroll Content */
 .content {
   flex: 1;
@@ -1443,6 +1582,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
             <div class="row-label">Быстрое переключение элементов трея</div>
             <div class="row-desc">Нажимайте на элементы, чтобы мгновенно показать или скрыть их в доке</div>
             <div class="tray-strip-bar" id="trayChipBar">
+              <button class="tray-chip" data-tray-chip="mediaEnabled"><span class="tray-chip-dot"></span><span>Медиаплеер</span></button>
               <button class="tray-chip" data-tray-chip="trayDivider"><span class="tray-chip-dot"></span><span>Разделитель</span></button>
               <button class="tray-chip" data-tray-chip="showSettingsTrayIcon"><span class="tray-chip-dot"></span><span>Кнопка Studio</span></button>
               <button class="tray-chip" data-tray-chip="showLanguage"><span class="tray-chip-dot"></span><span>Раскладка (РУС)</span></button>
@@ -1465,17 +1605,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 <button class="seg-btn" data-opt="1">Скрыт</button>
               </div>
             </div>
-            <div class="row">
-              <div class="row-info">
-                <div class="row-label">Формат часов</div>
-                <div class="row-desc">Как выводить время и дату в правой части трея</div>
-              </div>
-              <div class="segmented" data-seg="clockStyle">
-                <button class="seg-btn" data-opt="0">Двухстрочный</button>
-                <button class="seg-btn" data-opt="1">В строку</button>
-                <button class="seg-btn" data-opt="2">Стандарт</button>
-              </div>
-            </div>
+
             <div class="row">
               <div class="row-info">
                 <div class="row-label">Скрытые значки (стрелка ^)</div>
@@ -1500,6 +1630,110 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 <div class="row-desc">Монохромная иконка шестерёнки рядом со стрелкой трея</div>
               </div>
               <label class="switch"><input type="checkbox" data-key="showSettingsTrayIcon"><span class="switch-track"></span></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">Стиль и типографика часов</div>
+            <div class="clock-style-grid" data-seg="clockStyle">
+              <button class="clock-style-card seg-btn" data-opt="0">
+                <div class="clock-mini-preview"><span class="clock-mini-t">14:35</span><span class="clock-mini-d">Ср, 30 дек</span></div>
+                <span class="clock-style-name">В 2 строки</span>
+              </button>
+              <button class="clock-style-card seg-btn" data-opt="1">
+                <div class="clock-mini-preview row-mode"><span class="clock-mini-d">Ср 30 дек</span><span class="clock-mini-t">14:35</span></div>
+                <span class="clock-style-name">В строку</span>
+              </button>
+              <button class="clock-style-card seg-btn" data-opt="3">
+                <div class="clock-mini-preview"><span class="clock-mini-t" style="font-size:13.5px">14:35</span></div>
+                <span class="clock-style-name">Только время</span>
+              </button>
+              <button class="clock-style-card seg-btn" data-opt="4">
+                <div class="clock-mini-preview mono-mode"><span class="clock-mini-t">14:35</span><span class="clock-mini-d">30 дек</span></div>
+                <span class="clock-style-name">Моно-часы</span>
+              </button>
+              <button class="clock-style-card seg-btn" data-opt="5">
+                <div class="clock-mini-preview" style="line-height:1"><span class="clock-mini-t">14</span><span class="clock-mini-d" style="font-size:11.5px">35</span></div>
+                <span class="clock-style-name">Вертикальные</span>
+              </button>
+              <button class="clock-style-card seg-btn" data-opt="2">
+                <div class="clock-mini-preview"><span class="clock-mini-t">14:35</span><span class="clock-mini-d">30.12.2026</span></div>
+                <span class="clock-style-name">Стандарт Win</span>
+              </button>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Показывать секунды</div>
+                <div class="row-desc">Живой тик каждую секунду (ЧЧ:ММ:СС)</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-key="clockShowSeconds"><span class="switch-track"></span></label>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Показывать день недели</div>
+                <div class="row-desc">Добавляет краткий день недели (Пн, Вт, Ср...) к дате</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-key="clockShowWeekday"><span class="switch-track"></span></label>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Размер шрифта часов</div>
+                <div class="row-desc">Базовый кегль времени в трее</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" min="10" max="18" step="1" data-key="clockFontSize" data-unit="px">
+                <span class="range-val" data-val="clockFontSize">12px</span>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Начертание шрифта</div>
+                <div class="row-desc">Толщина цифр времени</div>
+              </div>
+              <div class="segmented" data-seg="clockFontWeight">
+                <button class="seg-btn" data-opt="0">Обычный</button>
+                <button class="seg-btn" data-opt="1">Полужирный</button>
+                <button class="seg-btn" data-opt="2">Жирный</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">Медиаплеер (Now Playing)</div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Авто-медиаплеер в доке</div>
+                <div class="row-desc">Автоматически ловит любой звук (Spotify, Яндекс Музыка, Chrome, Telegram, VLC) и прячется без звука</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-key="mediaEnabled"><span class="switch-track"></span></label>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Режим отображения</div>
+                <div class="row-desc">Полный (обложка + трек + кнопки), Компактный или только управление</div>
+              </div>
+              <div class="segmented" data-seg="mediaStyle">
+                <button class="seg-btn" data-opt="0">Полный</button>
+                <button class="seg-btn" data-opt="1">Компактный</button>
+                <button class="seg-btn" data-opt="2">Кнопки</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Ширина виджета</div>
+                <div class="row-desc">Максимальная ширина капсулы медиаплеера в полном режиме</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" min="120" max="260" step="4" data-key="mediaMaxWidth" data-unit="px">
+                <span class="range-val" data-val="mediaMaxWidth">188px</span>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Скрывать на паузе</div>
+                <div class="row-desc">Убирать капсулу из дока, если трек поставлен на паузу</div>
+              </div>
+              <label class="switch"><input type="checkbox" data-key="mediaHideOnPause"><span class="switch-track"></span></label>
             </div>
           </div>
 
@@ -1778,9 +2012,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
             <div class="module-card">
               <div class="module-top">
                 <span class="module-name">Медиа-виджет</span>
-                <span class="module-state">Слот готов</span>
+                <span class="module-state active">Активен</span>
               </div>
-              <p class="module-desc">Компактная обложка трека и управление воспроизведением прямо в правой секции дока.</p>
+              <p class="module-desc">Автоматически определяет активный звук Windows (SMTC): обложка, трек и управление прямо рядом с треем.</p>
             </div>
           </div>
         </section>
@@ -1811,6 +2045,14 @@ const DEFAULT_STATE = {
   glassBlur: 40,
   tray: 3,
   clockStyle: 0,
+  clockShowSeconds: false,
+  clockShowWeekday: true,
+  clockFontSize: 12,
+  clockFontWeight: 1,
+  mediaEnabled: true,
+  mediaStyle: 0,
+  mediaMaxWidth: 188,
+  mediaHideOnPause: false,
   trayDivider: true,
   showSettingsTrayIcon: true,
   trayHideLanguage: false,
@@ -1898,16 +2140,27 @@ function formatClock() {
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
+  const ss = String(now.getSeconds()).padStart(2, '0');
   const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
   const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const showSec = !!state.clockShowSeconds;
+  const showDow = state.clockShowWeekday !== false;
+  const time = showSec ? `${hh}:${mm}:${ss}` : `${hh}:${mm}`;
+  const dayMon = `${now.getDate()} ${months[now.getMonth()]}`;
+  const date = showDow ? `${days[now.getDay()]}, ${dayMon}` : dayMon;
+  const dateInline = showDow ? `${days[now.getDay()]} ${dayMon}` : dayMon;
   return {
-    time: `${hh}:${mm}`,
-    date: `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`
+    time,
+    date,
+    dateInline,
+    hh,
+    mmSec: showSec ? `${mm}:${ss}` : mm
   };
 }
 
 function syncTrayChips() {
   const map = {
+    mediaEnabled: !!state.mediaEnabled,
     trayDivider: !!state.trayDivider,
     showSettingsTrayIcon: !!state.showSettingsTrayIcon,
     showLanguage: !state.trayHideLanguage,
@@ -2093,6 +2346,33 @@ function renderDockPreview(hoverIdx = -1) {
   if (integrated) {
     const clk = formatClock();
     let html = '';
+    if (state.mediaEnabled) {
+      const mStyle = Number(state.mediaStyle || 0);
+      const mW = Math.max(120, Math.min(260, Number(state.mediaMaxWidth || 188)));
+      const prevIcon = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2.2"/></svg>';
+      const pauseIcon = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+      const nextIcon = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2.2"/></svg>';
+      const noteIcon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+      if (mStyle === 0) {
+        html += `<div class="dock-media-pill" style="width:${mW}px">
+          <div class="dock-media-cover">${noteIcon}</div>
+          <div class="dock-media-meta"><span class="dock-media-title">Midnight City</span><span class="dock-media-artist">M83 · Spotify</span></div>
+          <div class="dock-media-ctrls"><span class="dock-media-btn">${prevIcon}</span><span class="dock-media-btn">${pauseIcon}</span><span class="dock-media-btn">${nextIcon}</span></div>
+        </div>`;
+      } else if (mStyle === 1) {
+        html += `<div class="dock-media-pill" style="width:64px;justify-content:center">
+          <div class="dock-media-cover">${noteIcon}</div>
+          <span class="dock-media-btn">${pauseIcon}</span>
+        </div>`;
+      } else {
+        html += `<div class="dock-media-pill" style="width:82px;justify-content:center">
+          <div class="dock-media-ctrls"><span class="dock-media-btn">${prevIcon}</span><span class="dock-media-btn">${pauseIcon}</span><span class="dock-media-btn">${nextIcon}</span></div>
+        </div>`;
+      }
+      if (state.trayDivider) {
+        html += `<div style="width:1px;height:${Math.round(iconPx * 0.65)}px;background:rgba(255,255,255,0.16);margin:0 2px;flex-shrink:0"></div>`;
+      }
+    }
     if (state.trayHiddenReveal !== 1) {
       html += `<span class="tray-glyph" title="Скрытые значки"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg></span>`;
     }
@@ -2111,11 +2391,35 @@ function renderDockPreview(hoverIdx = -1) {
     if (!state.trayHideVolume) {
       html += `<span class="tray-glyph"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></span>`;
     }
-    const inline = Number(state.clockStyle) === 1;
-    html += `<div class="tray-clock ${inline ? 'inline' : ''}">
-      <span class="tray-clock-time">${clk.time}</span>
-      <span class="tray-clock-date">${clk.date}</span>
-    </div>`;
+    const cs = Number(state.clockStyle || 0);
+    const fw = Number(state.clockFontWeight) === 0 ? 400 : (Number(state.clockFontWeight) === 2 ? 700 : 600);
+    const fsz = Math.max(10, Math.min(18, Number(state.clockFontSize || 12)));
+    const dsz = Math.max(9, fsz - 2);
+    if (cs === 1) {
+      html += `<div class="tray-clock inline">
+        <span class="tray-clock-date" style="font-size:${fsz}px;font-weight:${fw};color:var(--text-1)">${clk.dateInline}</span>
+        <span class="tray-clock-time" style="font-size:${fsz}px;font-weight:${fw}">${clk.time}</span>
+      </div>`;
+    } else if (cs === 3) {
+      html += `<div class="tray-clock minimal">
+        <span class="tray-clock-time" style="font-size:${Math.min(19, fsz + 1.5)}px;font-weight:${fw}">${clk.time}</span>
+      </div>`;
+    } else if (cs === 4) {
+      html += `<div class="tray-clock mono">
+        <span class="tray-clock-time" style="font-size:${fsz}px;font-weight:${fw}">${clk.time}</span>
+        ${state.clockShowWeekday !== false ? `<span class="tray-clock-date" style="font-size:${Math.max(8.5, fsz - 2.5)}px">${clk.date}</span>` : ''}
+      </div>`;
+    } else if (cs === 5) {
+      html += `<div class="tray-clock vertical">
+        <span class="tray-clock-time" style="font-size:${Math.min(18, fsz + 1)}px;font-weight:${fw}">${clk.hh}</span>
+        <span class="tray-clock-date" style="font-size:${Math.min(17, fsz + 0.5)}px;font-weight:400">${clk.mmSec}</span>
+      </div>`;
+    } else {
+      html += `<div class="tray-clock">
+        <span class="tray-clock-time" style="font-size:${fsz}px;font-weight:${fw}">${clk.time}</span>
+        <span class="tray-clock-date" style="font-size:${dsz}px">${clk.date}</span>
+      </div>`;
+    }
     trayEl.innerHTML = html;
   }
 }
@@ -2346,7 +2650,7 @@ document.getElementById('btnQuickCustomIcon').addEventListener('click', () => {
 document.querySelectorAll('[data-tray-chip]').forEach(btn => {
   btn.addEventListener('click', () => {
     const chip = btn.dataset.trayChip;
-    if (chip === 'trayDivider' || chip === 'showSettingsTrayIcon') {
+    if (chip === 'mediaEnabled' || chip === 'trayDivider' || chip === 'showSettingsTrayIcon') {
       state[chip] = !state[chip];
       schedulePatch(chip, state[chip]);
     } else if (chip === 'showLanguage') {
@@ -2535,14 +2839,20 @@ document.getElementById('btnReset').addEventListener('click', () => {
 
 // Live ticking clock
 setInterval(() => {
+  const cs = Number(state.clockStyle || 0);
   const clkEl = document.querySelector('.tray-clock-time');
   const dtEl = document.querySelector('.tray-clock-date');
-  if (clkEl && dtEl) {
+  if (clkEl) {
     const clk = formatClock();
-    clkEl.textContent = clk.time;
-    dtEl.textContent = clk.date;
+    if (cs === 5) {
+      clkEl.textContent = clk.hh;
+      if (dtEl) dtEl.textContent = clk.mmSec;
+    } else {
+      clkEl.textContent = clk.time;
+      if (dtEl) dtEl.textContent = cs === 1 ? clk.dateInline : clk.date;
+    }
   }
-}, 10000);
+}, 1000);
 
 // Receive messages from C++ WebView2 host
 if (isNative) {

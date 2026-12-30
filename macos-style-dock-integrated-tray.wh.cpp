@@ -2,7 +2,7 @@
 // @id              macos-style-dock
 // @name            MacOS Style Dock
 // @description     Turns the Windows 11 taskbar into a macOS-style dock with magnifying icons, integrated system tray, and macOS-style clock
-// @version         1.2.9-studio
+// @version         1.3.0-studio
 // @author          Zach Vaughn
 // @github          https://github.com/zachvdev
 // @include         explorer.exe
@@ -1114,6 +1114,7 @@ ALTaleX's OpenGlass) showed how a taskbar can be given real refraction.
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.Media.Control.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Composition.h>
@@ -1158,7 +1159,7 @@ enum class Background { Light, Dark, System, Custom, None };
 enum class Border { Mac, Standard, Custom, None };
 enum class LeftCorner { TaskView, Start, Off };
 enum class Show { HotCorner, Hidden, Visible, Integrated };  // the system tray
-enum class ClockStyle { Stacked, Inline, Stock };            // macOS-style tray clock
+enum class ClockStyle { Stacked, Inline, Stock, MinimalTime, MonoPill, VerticalStack };  // macOS-style tray clock
 enum class TrayReveal { Chevron, Hover, Never };             // hidden system tray icons reveal
 enum class AutoHide { Hybrid, On, Off };
 // Behind squircle icons' shapes.
@@ -1276,6 +1277,14 @@ struct Settings {
     LeftCorner leftCorner;
     Show tray;
     ClockStyle clockStyle;
+    bool clockShowSeconds;
+    bool clockShowWeekday;
+    int clockFontSize;    // 10-18 px
+    int clockFontWeight;  // 0=Regular(400), 1=SemiBold(600), 2=Bold(700)
+    bool mediaEnabled;
+    int mediaStyle;       // 0=Full, 1=Compact, 2=ControlsOnly
+    int mediaMaxWidth;    // 120-260 px
+    bool mediaHideOnPause;
     bool trayDivider;
     bool showSettingsTrayIcon;
     bool trayHideLanguage;
@@ -1554,6 +1563,14 @@ void LoadSettings() {
                                  {L"tray", L"hidden", L"visible", L"integrated"}, 3);
     s.clockStyle = (ClockStyle)ChoiceSetting(L"trayClock.style",
                                              {L"stacked", L"inline", L"stock"}, 0);
+    s.clockShowSeconds = false;
+    s.clockShowWeekday = true;
+    s.clockFontSize = 12;
+    s.clockFontWeight = 1;
+    s.mediaEnabled = true;
+    s.mediaStyle = 0;
+    s.mediaMaxWidth = 188;
+    s.mediaHideOnPause = false;
     s.trayDivider = Wh_GetIntSetting(L"trayClock.divider") != 0;
     s.showSettingsTrayIcon = true;
     s.trayHideLanguage = Wh_GetIntSetting(L"trayClock.hideLanguage") != 0;
@@ -3490,6 +3507,26 @@ struct GlassPlate {
     bool dirty = true;                       // to be drawn again, even where it is
 };
 
+
+namespace DockMedia {
+struct Snapshot {
+    bool active = false;
+    bool playing = false;
+    std::wstring title;
+    std::wstring artist;
+    std::vector<uint8_t> coverBytes;
+    uint64_t rev = 0;
+    uint64_t coverVer = 0;
+};
+void Start();
+void Stop();
+bool ShouldShow();
+Snapshot GetSnapshot();
+void SendCommand(int cmd);  // 0=Prev, 1=PlayPause, 2=Next
+float ActivePillWidth();
+float ActiveBlockSpace();
+}  // namespace DockMedia
+
 struct Plate {
     winrt::weak_ref<wux::UIElement> row;           // the icons' parent
     winrt::weak_ref<wuxc::Panel> panel;            // the row's parent, which holds the plate
@@ -3524,6 +3561,30 @@ struct Plate {
     wuxc::Border divider{nullptr};          // none without "Divider Before the Recycle Bin"
     wuxc::Border trayDivider{nullptr};      // before the integrated system tray
     wuxc::Border studioBtn{nullptr};        // monochrome Dock Studio button in integrated tray
+    wuxc::Border mediaDivider{nullptr};     // before the integrated SMTC media pill
+    wuxc::Border mediaPill{nullptr};        // native SMTC Now Playing pill
+    wuxc::Border mediaCoverWrap{nullptr};
+    wuxc::Image mediaCoverImg{nullptr};
+    wuxc::TextBlock mediaFallbackGlyph{nullptr};
+    wuxc::TextBlock mediaTitleTb{nullptr};
+    wuxc::TextBlock mediaArtistTb{nullptr};
+    wuxc::TextBlock mediaPlayGlyph{nullptr};
+    wuxc::Border mediaPrevBtn{nullptr};
+    wuxc::Border mediaPlayBtn{nullptr};
+    wuxc::Border mediaNextBtn{nullptr};
+    wux::UIElement::Tapped_revoker mediaPrevTapped;
+    wux::UIElement::Tapped_revoker mediaPlayTapped;
+    wux::UIElement::Tapped_revoker mediaNextTapped;
+    wux::UIElement::PointerEntered_revoker mediaPrevEntered;
+    wux::UIElement::PointerExited_revoker mediaPrevExited;
+    wux::UIElement::PointerEntered_revoker mediaPlayEntered;
+    wux::UIElement::PointerExited_revoker mediaPlayExited;
+    wux::UIElement::PointerEntered_revoker mediaNextEntered;
+    wux::UIElement::PointerExited_revoker mediaNextExited;
+    wux::UIElement::RightTapped_revoker mediaPillRightTapped;
+    uint64_t mediaAppliedRev = 0;
+    uint64_t mediaAppliedCoverVer = 0;
+    int mediaBuiltStyle = -1;
     wux::UIElement::Tapped_revoker trashTapped;
     wux::UIElement::RightTapped_revoker trashRightTapped;
     wux::UIElement::RightTapped_revoker trayDividerRightTapped;
@@ -3564,7 +3625,7 @@ struct Plate {
 [[clang::no_destroy]] std::optional<std::list<Plate>> g_plates{std::in_place};
 
 std::vector<wux::UIElement> PlateParts(Plate const& p) {
-    std::vector<wux::UIElement> parts{p.surface.root, p.trash, p.divider, p.trayDivider, p.studioBtn};
+    std::vector<wux::UIElement> parts{p.surface.root, p.trash, p.divider, p.trayDivider, p.studioBtn, p.mediaDivider, p.mediaPill};
     for (auto& d : p.dividers) parts.push_back(d.element);
     return parts;
 }
@@ -6838,6 +6899,7 @@ void BuildRow(wux::UIElement const& parent) {
 
 bool TrayIntegrated();
 float IntegratedTraySpace(Plate const& p);
+void UpdatePlateMediaWidget(Plate& p, wuxc::Panel const& panel, wux::UIElement const& row, float contentRight);
 void PositionIntegratedTray(Plate const& p);
 float IntegratedTrayWidthDip(wux::XamlRoot const& root);
 
@@ -7199,6 +7261,8 @@ void MeasurePlate(Plate& p) {
     float integratedSpace = IntegratedTraySpace(p);
     if (integratedSpace > 0) {
         float contentRight = p.baseLeft + p.baseWidth - g_size.padX;
+        Try([&] { UpdatePlateMediaWidget(p, panel, row, contentRight); }, L"Media widget");
+        float trayStartX = contentRight + DockMedia::ActiveBlockSpace();
         if (g_settings.trayDivider) {
             if (!p.trayDivider) {
                 p.trayDivider = AddDivider(panel, row);
@@ -7226,7 +7290,7 @@ void MeasurePlate(Plate& p) {
                     });
             }
             if (p.trayDivider) {
-                float divX = contentRight + g_size.dividerLeft;
+                float divX = trayStartX + g_size.dividerLeft;
                 p.trayDivider.Margin({divX - kDividerWidth / 2, p.top + DividerInset(), 0, 0});
                 double dividerHeight = std::max(1.0f, g_size.dockHeight - 2 * DividerInset());
                 if (p.trayDivider.Height() != dividerHeight) p.trayDivider.Height(dividerHeight);
@@ -7291,7 +7355,7 @@ void MeasurePlate(Plate& p) {
                 float sepOffset = g_settings.trayDivider
                     ? (g_size.dividerLeft + 7.0f)
                     : (g_size.gap * 0.6f);
-                float btnX = contentRight + sepOffset;
+                float btnX = trayStartX + sepOffset;
                 float btnY = p.top + (g_size.dockHeight - 26.0f) / 2.0f;
                 p.studioBtn.Margin({btnX, btnY, 0, 0});
                 if (p.studioBtn.Visibility() != Visibility::Visible) {
@@ -7308,6 +7372,12 @@ void MeasurePlate(Plate& p) {
         }
         if (p.studioBtn && p.studioBtn.Visibility() != Visibility::Collapsed) {
             p.studioBtn.Visibility(Visibility::Collapsed);
+        }
+        if (p.mediaDivider && p.mediaDivider.Visibility() != Visibility::Collapsed) {
+            p.mediaDivider.Visibility(Visibility::Collapsed);
+        }
+        if (p.mediaPill && p.mediaPill.Visibility() != Visibility::Collapsed) {
+            p.mediaPill.Visibility(Visibility::Collapsed);
         }
     }
 
@@ -11031,7 +11101,8 @@ float IntegratedTraySpace(Plate const& p) {
         ? (g_size.dividerLeft + kIntegratedTrayDividerGap)
         : (g_size.gap * 0.6f);
     float studioW = g_settings.showSettingsTrayIcon ? 30.0f : 0.0f;
-    return std::max(0.0f, sep + studioW + w + kIntegratedTrayPadRight);
+    float mediaSpace = DockMedia::ActiveBlockSpace();
+    return std::max(0.0f, mediaSpace + sep + studioW + w + kIntegratedTrayPadRight);
 }
 
 void PositionIntegratedTray(Plate const& p) {
@@ -11058,6 +11129,12 @@ void PositionIntegratedTray(Plate const& p) {
     }
     if (p.studioBtn && g_settings.showSettingsTrayIcon) {
         SetTranslation(p.studioBtn, std::round(extraRight), 0);
+    }
+    if (p.mediaDivider && p.mediaDivider.Visibility() == Visibility::Visible) {
+        SetTranslation(p.mediaDivider, std::round(extraRight), 0);
+    }
+    if (p.mediaPill && p.mediaPill.Visibility() == Visibility::Visible) {
+        SetTranslation(p.mediaPill, std::round(extraRight), 0);
     }
 
     for (auto& t : *g_trayFrames) {
@@ -11107,17 +11184,54 @@ struct ClockHook {
 
 [[clang::no_destroy]] std::optional<std::list<ClockHook>> g_clockHooks{std::in_place};
 
-void FormatMacClockStrings(std::wstring& outTime, std::wstring& outDate) {
+[[clang::no_destroy]] wux::DispatcherTimer g_clockSecTimer{nullptr};
+void ApplyMacClock(ClockHook& c);
+
+void SyncClockSecondsTimer() {
+    bool need = g_settings.clockShowSeconds && g_settings.clockStyle != ClockStyle::Stock &&
+                g_clockHooks && !g_clockHooks->empty() && !g_unloading;
+    if (need) {
+        if (!g_clockSecTimer) {
+            g_clockSecTimer = wux::DispatcherTimer();
+            g_clockSecTimer.Interval(std::chrono::seconds(1));
+            g_clockSecTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                if (g_unloading || !g_clockHooks) return;
+                g_clockHooks->remove_if([](ClockHook const& c) { return !c.timeText.get(); });
+                for (auto& c : *g_clockHooks) Try([&] { ApplyMacClock(c); });
+            });
+        }
+        if (!g_clockSecTimer.IsEnabled()) g_clockSecTimer.Start();
+    } else if (g_clockSecTimer) {
+        Try([] { g_clockSecTimer.Stop(); });
+    }
+}
+
+void FormatMacClockStrings(std::wstring& outTime, std::wstring& outDate,
+                           std::wstring& outHour, std::wstring& outMinSec) {
     SYSTEMTIME st{};
     GetLocalTime(&st);
 
     wchar_t timeBuf[64]{};
-    if (GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &st, nullptr, timeBuf, 64) > 0) {
+    DWORD flags = g_settings.clockShowSeconds ? 0 : TIME_NOSECONDS;
+    if (GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, flags, &st, nullptr, timeBuf, 64) > 0) {
+        outTime = timeBuf;
+    } else if (g_settings.clockShowSeconds) {
+        swprintf_s(timeBuf, L"%02d:%02d:%02d", st.wHour, st.wMinute, st.wSecond);
         outTime = timeBuf;
     } else {
         swprintf_s(timeBuf, L"%02d:%02d", st.wHour, st.wMinute);
         outTime = timeBuf;
     }
+
+    wchar_t hhBuf[16]{}, mmBuf[16]{};
+    swprintf_s(hhBuf, L"%02d", st.wHour);
+    if (g_settings.clockShowSeconds) {
+        swprintf_s(mmBuf, L"%02d:%02d", st.wMinute, st.wSecond);
+    } else {
+        swprintf_s(mmBuf, L"%02d", st.wMinute);
+    }
+    outHour = hhBuf;
+    outMinSec = mmBuf;
 
     wchar_t dowBuf[32]{};
     wchar_t dayMonBuf[64]{};
@@ -11125,19 +11239,20 @@ void FormatMacClockStrings(std::wstring& outTime, std::wstring& outDate) {
     GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &st, L"d MMM", dayMonBuf, 64, nullptr);
 
     auto clean = [](std::wstring s) {
-        // Trim trailing periods from locale short forms (e.g. "дек." -> "дек")
         while (!s.empty() && (s.back() == L'.' || s.back() == L' ')) s.pop_back();
         return s;
     };
 
     std::wstring dow = clean(dowBuf);
-    if (!dow.empty()) CharUpperBuffW(dow.data(), 1);  // "вт" -> "Вт"
+    if (!dow.empty()) CharUpperBuffW(dow.data(), 1);
     std::wstring dayMon = clean(dayMonBuf);
 
-    if (g_settings.clockStyle == ClockStyle::Stacked) {
-        outDate = dow.empty() ? dayMon : (dow + L", " + dayMon);
+    if (!g_settings.clockShowWeekday || dow.empty()) {
+        outDate = dayMon;
+    } else if (g_settings.clockStyle == ClockStyle::Stacked) {
+        outDate = dow + L", " + dayMon;
     } else {
-        outDate = dow.empty() ? dayMon : (dow + L" " + dayMon);
+        outDate = dow + L" " + dayMon;
     }
 }
 
@@ -11152,6 +11267,7 @@ void ApplyMacClock(ClockHook& c) {
     if (style == ClockStyle::Stock) {
         PutBack(timeEl, wuxc::TextBlock::FontSizeProperty());
         PutBack(timeEl, wuxc::TextBlock::FontWeightProperty());
+        PutBack(timeEl, wuxc::TextBlock::FontFamilyProperty());
         PutBack(timeEl, wux::UIElement::OpacityProperty());
         PutBack(timeEl, wux::FrameworkElement::MarginProperty());
         PutBack(timeEl, wux::FrameworkElement::HorizontalAlignmentProperty());
@@ -11159,6 +11275,7 @@ void ApplyMacClock(ClockHook& c) {
         if (dateEl) {
             PutBack(dateEl, wuxc::TextBlock::FontSizeProperty());
             PutBack(dateEl, wuxc::TextBlock::FontWeightProperty());
+            PutBack(dateEl, wuxc::TextBlock::FontFamilyProperty());
             PutBack(dateEl, wux::UIElement::OpacityProperty());
             PutBack(dateEl, wux::FrameworkElement::MarginProperty());
             PutBack(dateEl, wux::FrameworkElement::HorizontalAlignmentProperty());
@@ -11168,11 +11285,12 @@ void ApplyMacClock(ClockHook& c) {
         return;
     }
 
-    std::wstring timeStr, dateStr;
-    FormatMacClockStrings(timeStr, dateStr);
+    std::wstring timeStr, dateStr, hourStr, minSecStr;
+    FormatMacClockStrings(timeStr, dateStr, hourStr, minSecStr);
 
     Track(timeEl, wuxc::TextBlock::FontSizeProperty());
     Track(timeEl, wuxc::TextBlock::FontWeightProperty());
+    Track(timeEl, wuxc::TextBlock::FontFamilyProperty());
     Track(timeEl, wux::UIElement::OpacityProperty());
     Track(timeEl, wux::FrameworkElement::MarginProperty());
     Track(timeEl, wux::FrameworkElement::HorizontalAlignmentProperty());
@@ -11180,22 +11298,30 @@ void ApplyMacClock(ClockHook& c) {
     if (dateEl) {
         Track(dateEl, wuxc::TextBlock::FontSizeProperty());
         Track(dateEl, wuxc::TextBlock::FontWeightProperty());
+        Track(dateEl, wuxc::TextBlock::FontFamilyProperty());
         Track(dateEl, wux::UIElement::OpacityProperty());
         Track(dateEl, wux::FrameworkElement::MarginProperty());
         Track(dateEl, wux::FrameworkElement::HorizontalAlignmentProperty());
         Track(dateEl, wux::UIElement::VisibilityProperty());
     }
 
+    uint16_t fw = (g_settings.clockFontWeight == 0) ? 400 : (g_settings.clockFontWeight == 2 ? 700 : 600);
+    double baseSz = (double)std::clamp(g_settings.clockFontSize, 10, 18);
+    auto uiFont = wuxm::FontFamily(L"Segoe UI Variable Text, Segoe UI");
+    auto monoFont = wuxm::FontFamily(L"Consolas, Cascadia Mono");
+
     if (style == ClockStyle::Stacked) {
         if (timeEl.Text() != timeStr) timeEl.Text(timeStr);
-        timeEl.FontSize(kClockStackedTimeSize);
-        timeEl.FontWeight(winrt::Windows::UI::Text::FontWeight{600});
+        timeEl.FontFamily(uiFont);
+        timeEl.FontSize(baseSz);
+        timeEl.FontWeight(winrt::Windows::UI::Text::FontWeight{fw});
         timeEl.Opacity(kClockMainOpacity);
         timeEl.HorizontalAlignment(wux::HorizontalAlignment::Right);
         timeEl.Margin({0, -1, 0, -2});
         if (dateEl) {
             if (dateEl.Text() != dateStr) dateEl.Text(dateStr);
-            dateEl.FontSize(kClockStackedDateSize);
+            dateEl.FontFamily(uiFont);
+            dateEl.FontSize(std::max(9.0, baseSz - 2.0));
             dateEl.FontWeight(winrt::Windows::UI::Text::FontWeight{500});
             dateEl.Opacity(kClockDateOpacity);
             dateEl.HorizontalAlignment(wux::HorizontalAlignment::Right);
@@ -11205,14 +11331,68 @@ void ApplyMacClock(ClockHook& c) {
     } else if (style == ClockStyle::Inline) {
         std::wstring combined = dateStr + L"  " + timeStr;
         if (timeEl.Text() != combined) timeEl.Text(combined);
-        timeEl.FontSize(kClockInlineSize);
-        timeEl.FontWeight(winrt::Windows::UI::Text::FontWeight{600});
+        timeEl.FontFamily(uiFont);
+        timeEl.FontSize(baseSz);
+        timeEl.FontWeight(winrt::Windows::UI::Text::FontWeight{fw});
         timeEl.Opacity(kClockMainOpacity);
         timeEl.HorizontalAlignment(wux::HorizontalAlignment::Right);
         timeEl.VerticalAlignment(wux::VerticalAlignment::Center);
         timeEl.Margin({2, 0, 2, 0});
         if (dateEl) {
             dateEl.Visibility(Visibility::Collapsed);
+        }
+    } else if (style == ClockStyle::MinimalTime) {
+        if (timeEl.Text() != timeStr) timeEl.Text(timeStr);
+        timeEl.FontFamily(uiFont);
+        timeEl.FontSize(std::min(20.0, baseSz + 1.5));
+        timeEl.FontWeight(winrt::Windows::UI::Text::FontWeight{fw});
+        timeEl.Opacity(kClockMainOpacity);
+        timeEl.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        timeEl.VerticalAlignment(wux::VerticalAlignment::Center);
+        timeEl.Margin({3, 0, 3, 0});
+        if (dateEl) {
+            dateEl.Visibility(Visibility::Collapsed);
+        }
+    } else if (style == ClockStyle::MonoPill) {
+        if (timeEl.Text() != timeStr) timeEl.Text(timeStr);
+        timeEl.FontFamily(monoFont);
+        timeEl.FontSize(baseSz);
+        timeEl.FontWeight(winrt::Windows::UI::Text::FontWeight{fw});
+        timeEl.Opacity(kClockMainOpacity);
+        timeEl.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        timeEl.VerticalAlignment(wux::VerticalAlignment::Center);
+        timeEl.Margin({3, -1, 3, -1});
+        if (dateEl) {
+            if (g_settings.clockShowWeekday) {
+                if (dateEl.Text() != dateStr) dateEl.Text(dateStr);
+                dateEl.FontFamily(monoFont);
+                dateEl.FontSize(std::max(8.5, baseSz - 2.5));
+                dateEl.FontWeight(winrt::Windows::UI::Text::FontWeight{400});
+                dateEl.Opacity(0.68);
+                dateEl.HorizontalAlignment(wux::HorizontalAlignment::Center);
+                dateEl.Margin({2, 1, 2, 0});
+                dateEl.Visibility(Visibility::Visible);
+            } else {
+                dateEl.Visibility(Visibility::Collapsed);
+            }
+        }
+    } else if (style == ClockStyle::VerticalStack) {
+        if (timeEl.Text() != hourStr) timeEl.Text(hourStr);
+        timeEl.FontFamily(uiFont);
+        timeEl.FontSize(std::min(19.0, baseSz + 1.0));
+        timeEl.FontWeight(winrt::Windows::UI::Text::FontWeight{fw});
+        timeEl.Opacity(kClockMainOpacity);
+        timeEl.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        timeEl.Margin({3, -2, 3, -3});
+        if (dateEl) {
+            if (dateEl.Text() != minSecStr) dateEl.Text(minSecStr);
+            dateEl.FontFamily(uiFont);
+            dateEl.FontSize(std::min(18.0, baseSz + 0.5));
+            dateEl.FontWeight(winrt::Windows::UI::Text::FontWeight{400});
+            dateEl.Opacity(0.76);
+            dateEl.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            dateEl.Margin({3, -1, 3, 0});
+            dateEl.Visibility(Visibility::Visible);
         }
     }
     c.updating = false;
@@ -11222,9 +11402,14 @@ void ApplyAllTrayClocks() {
     if (!g_clockHooks) return;
     g_clockHooks->remove_if([](ClockHook const& c) { return !c.timeText.get(); });
     for (auto& c : *g_clockHooks) Try([&] { ApplyMacClock(c); }, L"Tray clock");
+    SyncClockSecondsTimer();
 }
 
 void ClearTrayClocks(bool final) {
+    if (g_clockSecTimer) {
+        Try([] { g_clockSecTimer.Stop(); });
+        if (final) g_clockSecTimer = nullptr;
+    }
     if (!g_clockHooks) return;
     for (auto& c : *g_clockHooks) {
         if (auto el = c.timeText.get(); el && c.timeToken) {
@@ -11236,6 +11421,495 @@ void ClearTrayClocks(bool final) {
     }
     if (final) g_clockHooks.reset();
     else g_clockHooks->clear();
+}
+
+// ---- Native SMTC Media Player (Now Playing) ----
+namespace DockMedia {
+
+namespace wmc = winrt::Windows::Media::Control;
+namespace wss = winrt::Windows::Storage::Streams;
+
+[[clang::no_destroy]] std::mutex g_mtx;
+[[clang::no_destroy]] Snapshot g_snap;
+[[clang::no_destroy]] std::wstring g_lastTrackKey;
+std::atomic<bool> g_running{false};
+std::atomic<int> g_pendingCmd{-1};  // 0=Prev, 1=PlayPause, 2=Next
+HANDLE g_wakeEvent = nullptr;
+[[clang::no_destroy]] std::thread g_thread;
+
+std::wstring FriendlySourceName(std::wstring const& appId) {
+    if (appId.empty()) return L"";
+    std::wstring low = appId;
+    for (auto& ch : low) ch = (wchar_t)towlower(ch);
+    if (low.find(L"spotify") != std::wstring::npos) return L"Spotify";
+    if (low.find(L"yandex") != std::wstring::npos) return L"Yandex Music";
+    if (low.find(L"chrome") != std::wstring::npos) return L"Chrome";
+    if (low.find(L"msedge") != std::wstring::npos || low.find(L"edge") != std::wstring::npos) return L"Edge";
+    if (low.find(L"firefox") != std::wstring::npos) return L"Firefox";
+    if (low.find(L"telegram") != std::wstring::npos) return L"Telegram";
+    if (low.find(L"vlc") != std::wstring::npos) return L"VLC";
+    if (low.find(L"foobar") != std::wstring::npos) return L"foobar2000";
+    if (low.find(L"aimp") != std::wstring::npos) return L"AIMP";
+    if (low.find(L"apple") != std::wstring::npos || low.find(L"itunes") != std::wstring::npos) return L"Apple Music";
+    if (low.find(L"discord") != std::wstring::npos) return L"Discord";
+    size_t slash = appId.find_last_of(L"\\/");
+    std::wstring name = (slash != std::wstring::npos) ? appId.substr(slash + 1) : appId;
+    size_t bang = name.find(L'!');
+    if (bang != std::wstring::npos) name = name.substr(0, bang);
+    if (name.size() > 4 && _wcsicmp(name.c_str() + name.size() - 4, L".exe") == 0) {
+        name.resize(name.size() - 4);
+    }
+    return name;
+}
+
+wmc::GlobalSystemMediaTransportControlsSession PickSession(
+    wmc::GlobalSystemMediaTransportControlsSessionManager const& mgr) {
+    if (!mgr) return nullptr;
+    auto cur = mgr.GetCurrentSession();
+    if (cur) {
+        auto st = cur.GetPlaybackInfo().PlaybackStatus();
+        if (st == wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing ||
+            st == wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused) {
+            return cur;
+        }
+    }
+    auto sessions = mgr.GetSessions();
+    wmc::GlobalSystemMediaTransportControlsSession pausedFallback{nullptr};
+    for (uint32_t i = 0; i < sessions.Size(); ++i) {
+        auto s = sessions.GetAt(i);
+        if (!s) continue;
+        auto st = s.GetPlaybackInfo().PlaybackStatus();
+        if (st == wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) {
+            return s;
+        }
+        if (!pausedFallback &&
+            st == wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused) {
+            pausedFallback = s;
+        }
+    }
+    return pausedFallback;
+}
+
+void NotifyUiChanged() {
+    if (g_unloading) return;
+    HWND tb = FindTaskbar();
+    if (!tb) return;
+    RunFromWindowThread(tb, [](void*) {
+        if (!g_unloading) MarkPlatesDirty();
+    }, nullptr);
+}
+
+void WorkerLoop() {
+    try {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    } catch (...) {}
+
+    wmc::GlobalSystemMediaTransportControlsSessionManager mgr{nullptr};
+
+    while (g_running.load()) {
+        try {
+            if (!mgr) {
+                mgr = wmc::GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
+            }
+            if (mgr) {
+                int cmd = g_pendingCmd.exchange(-1);
+                auto session = PickSession(mgr);
+                if (cmd >= 0 && session) {
+                    if (cmd == 0) session.TrySkipPreviousAsync().get();
+                    else if (cmd == 1) session.TryTogglePlayPauseAsync().get();
+                    else if (cmd == 2) session.TrySkipNextAsync().get();
+                    Sleep(80);
+                    session = PickSession(mgr);
+                }
+
+                bool active = false;
+                bool playing = false;
+                std::wstring title, artist;
+                std::vector<uint8_t> newCover;
+                bool coverChanged = false;
+
+                if (session) {
+                    auto info = session.GetPlaybackInfo();
+                    auto st = info.PlaybackStatus();
+                    if (st == wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing ||
+                        st == wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused) {
+                        active = true;
+                        playing = (st == wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing);
+                        auto props = session.TryGetMediaPropertiesAsync().get();
+                        if (props) {
+                            title = props.Title().c_str();
+                            artist = props.Artist().c_str();
+                            if (artist.empty()) artist = props.Subtitle().c_str();
+                            if (artist.empty()) artist = FriendlySourceName(session.SourceAppUserModelId().c_str());
+                            if (title.empty()) title = FriendlySourceName(session.SourceAppUserModelId().c_str());
+                            if (title.empty()) title = L"Now Playing";
+
+                            std::wstring trackKey = title + L"|" + artist;
+                            if (trackKey != g_lastTrackKey) {
+                                g_lastTrackKey = trackKey;
+                                coverChanged = true;
+                                try {
+                                    auto thumb = props.Thumbnail();
+                                    if (thumb) {
+                                        auto stream = thumb.OpenReadAsync().get();
+                                        uint64_t sz = stream.Size();
+                                        if (sz > 0 && sz <= 512 * 1024) {
+                                            wss::DataReader reader(stream);
+                                            uint32_t loaded = reader.LoadAsync((uint32_t)sz).get();
+                                            if (loaded > 0) {
+                                                newCover.resize(loaded);
+                                                reader.ReadBytes(winrt::array_view<uint8_t>(newCover.data(), newCover.data() + loaded));
+                                            }
+                                        }
+                                    }
+                                } catch (...) {}
+                            }
+                        }
+                    }
+                } else {
+                    if (!g_lastTrackKey.empty()) {
+                        g_lastTrackKey.clear();
+                        coverChanged = true;
+                    }
+                }
+
+                bool changed = false;
+                {
+                    std::lock_guard<std::mutex> lock(g_mtx);
+                    if (g_snap.active != active || g_snap.playing != playing ||
+                        g_snap.title != title || g_snap.artist != artist || coverChanged) {
+                        g_snap.active = active;
+                        g_snap.playing = playing;
+                        g_snap.title = title;
+                        g_snap.artist = artist;
+                        if (coverChanged) {
+                            g_snap.coverBytes = std::move(newCover);
+                            g_snap.coverVer++;
+                        }
+                        g_snap.rev++;
+                        changed = true;
+                    }
+                }
+                if (changed) NotifyUiChanged();
+            }
+        } catch (...) {
+            mgr = nullptr;
+        }
+
+        if (g_wakeEvent) {
+            WaitForSingleObject(g_wakeEvent, 850);
+            ResetEvent(g_wakeEvent);
+        } else {
+            Sleep(850);
+        }
+    }
+    try { winrt::uninit_apartment(); } catch (...) {}
+}
+
+void Start() {
+    if (g_running.exchange(true)) return;
+    g_wakeEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_thread = std::thread(WorkerLoop);
+}
+
+void Stop() {
+    if (!g_running.exchange(false)) return;
+    if (g_wakeEvent) SetEvent(g_wakeEvent);
+    if (g_thread.joinable()) g_thread.join();
+    if (g_wakeEvent) {
+        CloseHandle(g_wakeEvent);
+        g_wakeEvent = nullptr;
+    }
+}
+
+bool ShouldShow() {
+    if (!g_settings.mediaEnabled) return false;
+    std::lock_guard<std::mutex> lock(g_mtx);
+    if (!g_snap.active) return false;
+    if (g_settings.mediaHideOnPause && !g_snap.playing) return false;
+    return true;
+}
+
+Snapshot GetSnapshot() {
+    std::lock_guard<std::mutex> lock(g_mtx);
+    return g_snap;
+}
+
+void SendCommand(int cmd) {
+    g_pendingCmd.store(cmd);
+    if (g_wakeEvent) SetEvent(g_wakeEvent);
+}
+
+float ActivePillWidth() {
+    if (!ShouldShow()) return 0.0f;
+    if (g_settings.mediaStyle == 1) return 68.0f;
+    if (g_settings.mediaStyle == 2) return 86.0f;
+    return (float)std::clamp(g_settings.mediaMaxWidth, 120, 260);
+}
+
+float ActiveBlockSpace() {
+    float pw = ActivePillWidth();
+    if (pw <= 0.0f) return 0.0f;
+    return g_size.dividerLeft + 8.0f + pw + 6.0f;
+}
+
+}  // namespace DockMedia
+
+void UpdatePlateMediaWidget(Plate& p, wuxc::Panel const& panel,
+                            wux::UIElement const& row, float contentRight) {
+    float pillW = DockMedia::ActivePillWidth();
+    if (pillW <= 0.0f) {
+        if (p.mediaDivider && p.mediaDivider.Visibility() != Visibility::Collapsed)
+            p.mediaDivider.Visibility(Visibility::Collapsed);
+        if (p.mediaPill && p.mediaPill.Visibility() != Visibility::Collapsed)
+            p.mediaPill.Visibility(Visibility::Collapsed);
+        return;
+    }
+
+    if (!p.mediaDivider) {
+        p.mediaDivider = AddDivider(panel, row);
+        if (p.mediaDivider) {
+            p.mediaDivider.Background(wuxm::SolidColorBrush(p.dividerColor));
+        }
+    }
+    if (p.mediaDivider) {
+        float divX = contentRight + g_size.dividerLeft;
+        p.mediaDivider.Margin({divX - kDividerWidth / 2, p.top + DividerInset(), 0, 0});
+        double divH = std::max(1.0f, g_size.dockHeight - 2 * DividerInset());
+        if (p.mediaDivider.Height() != divH) p.mediaDivider.Height(divH);
+        if (p.mediaDivider.Visibility() != Visibility::Visible)
+            p.mediaDivider.Visibility(Visibility::Visible);
+    }
+
+    if (!p.mediaPill || p.mediaBuiltStyle != g_settings.mediaStyle) {
+        if (p.mediaPill) {
+            auto children = panel.Children();
+            uint32_t idx = 0;
+            if (children.IndexOf(p.mediaPill, idx)) children.RemoveAt(idx);
+            p.mediaPill = nullptr;
+            p.mediaCoverWrap = nullptr;
+            p.mediaCoverImg = nullptr;
+            p.mediaFallbackGlyph = nullptr;
+            p.mediaTitleTb = nullptr;
+            p.mediaArtistTb = nullptr;
+            p.mediaPlayGlyph = nullptr;
+            p.mediaPrevBtn = nullptr;
+            p.mediaPlayBtn = nullptr;
+            p.mediaNextBtn = nullptr;
+        }
+
+        int st = g_settings.mediaStyle;
+        p.mediaBuiltStyle = st;
+        p.mediaAppliedRev = 0;
+        p.mediaAppliedCoverVer = 0;
+
+        wuxc::Border pill;
+        pill.CornerRadius({10.0, 10.0, 10.0, 10.0});
+        pill.Background(wuxm::SolidColorBrush({28, 255, 255, 255}));
+        pill.BorderBrush(wuxm::SolidColorBrush({34, 255, 255, 255}));
+        pill.BorderThickness({1.0, 1.0, 1.0, 1.0});
+        pill.Padding({6.0, 0.0, 6.0, 0.0});
+        pill.HorizontalAlignment(wux::HorizontalAlignment::Left);
+        pill.VerticalAlignment(wux::VerticalAlignment::Top);
+        pill.IsHitTestVisible(true);
+        wuxc::Canvas::SetZIndex(pill, 108);
+
+        wuxc::Grid grid;
+        grid.VerticalAlignment(wux::VerticalAlignment::Center);
+
+        auto makeCtrlBtn = [&](PCWSTR glyphStr, int cmd, wuxc::TextBlock* outGlyph,
+                               wux::UIElement::Tapped_revoker& tapRev,
+                               wux::UIElement::PointerEntered_revoker& entRev,
+                               wux::UIElement::PointerExited_revoker& exRev) {
+            wuxc::Border b;
+            b.Width(22.0);
+            b.Height(22.0);
+            b.CornerRadius({6.0, 6.0, 6.0, 6.0});
+            b.Background(wuxm::SolidColorBrush({0, 0, 0, 0}));
+            b.IsHitTestVisible(true);
+            wuxc::TextBlock g;
+            g.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+            g.Text(glyphStr);
+            g.FontSize(11.0);
+            g.Foreground(wuxm::SolidColorBrush({240, 242, 242, 242}));
+            g.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            g.VerticalAlignment(wux::VerticalAlignment::Center);
+            g.IsHitTestVisible(false);
+            b.Child(g);
+            if (outGlyph) *outGlyph = g;
+            entRev = b.PointerEntered(winrt::auto_revoke,
+                [w = winrt::make_weak(b)](wf::IInspectable const&, wuxi::PointerRoutedEventArgs const&) {
+                    if (auto el = w.get()) el.Background(wuxm::SolidColorBrush({38, 255, 255, 255}));
+                });
+            exRev = b.PointerExited(winrt::auto_revoke,
+                [w = winrt::make_weak(b)](wf::IInspectable const&, wuxi::PointerRoutedEventArgs const&) {
+                    if (auto el = w.get()) el.Background(wuxm::SolidColorBrush({0, 0, 0, 0}));
+                });
+            tapRev = b.Tapped(winrt::auto_revoke,
+                [cmd](wf::IInspectable const&, wuxi::TappedRoutedEventArgs const& e) {
+                    e.Handled(true);
+                    DockMedia::SendCommand(cmd);
+                });
+            return b;
+        };
+
+        auto makeCover = [&]() {
+            wuxc::Border wrap;
+            wrap.Width(24.0);
+            wrap.Height(24.0);
+            wrap.CornerRadius({6.0, 6.0, 6.0, 6.0});
+            wrap.Background(wuxm::SolidColorBrush({45, 255, 255, 255}));
+            wuxc::Grid cg;
+            wuxc::TextBlock fb;
+            fb.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+            fb.Text(L"\uE8D6");
+            fb.FontSize(12.0);
+            fb.Foreground(wuxm::SolidColorBrush({210, 242, 242, 242}));
+            fb.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            fb.VerticalAlignment(wux::VerticalAlignment::Center);
+            wuxc::Image img;
+            img.Width(24.0);
+            img.Height(24.0);
+            img.Stretch(wuxm::Stretch::UniformToFill);
+            img.Visibility(Visibility::Collapsed);
+            cg.Children().Append(fb);
+            cg.Children().Append(img);
+            wrap.Child(cg);
+            p.mediaCoverWrap = wrap;
+            p.mediaCoverImg = img;
+            p.mediaFallbackGlyph = fb;
+            return wrap;
+        };
+
+        if (st == 0) {
+            wuxc::ColumnDefinition c0, c1, c2;
+            c0.Width(wux::GridLengthHelper::Auto());
+            c1.Width(wux::GridLengthHelper::FromValueAndType(1.0, wux::GridUnitType::Star));
+            c2.Width(wux::GridLengthHelper::Auto());
+            grid.ColumnDefinitions().Append(c0);
+            grid.ColumnDefinitions().Append(c1);
+            grid.ColumnDefinitions().Append(c2);
+
+            auto cover = makeCover();
+            cover.Margin({0, 0, 7, 0});
+            wuxc::Grid::SetColumn(cover, 0);
+            grid.Children().Append(cover);
+
+            wuxc::StackPanel sp;
+            sp.VerticalAlignment(wux::VerticalAlignment::Center);
+            sp.Margin({0, 0, 4, 0});
+            wuxc::TextBlock tTb, aTb;
+            tTb.FontSize(11.0);
+            tTb.FontWeight(winrt::Windows::UI::Text::FontWeight{600});
+            tTb.Foreground(wuxm::SolidColorBrush({245, 242, 242, 242}));
+            tTb.TextTrimming(wux::TextTrimming::CharacterEllipsis);
+            tTb.TextWrapping(wux::TextWrapping::NoWrap);
+            tTb.MaxLines(1);
+            aTb.FontSize(9.5);
+            aTb.Foreground(wuxm::SolidColorBrush({175, 220, 220, 220}));
+            aTb.TextTrimming(wux::TextTrimming::CharacterEllipsis);
+            aTb.TextWrapping(wux::TextWrapping::NoWrap);
+            aTb.MaxLines(1);
+            sp.Children().Append(tTb);
+            sp.Children().Append(aTb);
+            wuxc::Grid::SetColumn(sp, 1);
+            grid.Children().Append(sp);
+            p.mediaTitleTb = tTb;
+            p.mediaArtistTb = aTb;
+
+            wuxc::StackPanel ctrls;
+            ctrls.Orientation(wuxc::Orientation::Horizontal);
+            ctrls.VerticalAlignment(wux::VerticalAlignment::Center);
+            p.mediaPrevBtn = makeCtrlBtn(L"\uE892", 0, nullptr, p.mediaPrevTapped, p.mediaPrevEntered, p.mediaPrevExited);
+            p.mediaPlayBtn = makeCtrlBtn(L"\uE768", 1, &p.mediaPlayGlyph, p.mediaPlayTapped, p.mediaPlayEntered, p.mediaPlayExited);
+            p.mediaNextBtn = makeCtrlBtn(L"\uE893", 2, nullptr, p.mediaNextTapped, p.mediaNextEntered, p.mediaNextExited);
+            ctrls.Children().Append(p.mediaPrevBtn);
+            ctrls.Children().Append(p.mediaPlayBtn);
+            ctrls.Children().Append(p.mediaNextBtn);
+            wuxc::Grid::SetColumn(ctrls, 2);
+            grid.Children().Append(ctrls);
+        } else if (st == 1) {
+            wuxc::StackPanel rowSp;
+            rowSp.Orientation(wuxc::Orientation::Horizontal);
+            rowSp.VerticalAlignment(wux::VerticalAlignment::Center);
+            auto cover = makeCover();
+            cover.Margin({0, 0, 6, 0});
+            p.mediaPlayBtn = makeCtrlBtn(L"\uE768", 1, &p.mediaPlayGlyph, p.mediaPlayTapped, p.mediaPlayEntered, p.mediaPlayExited);
+            rowSp.Children().Append(cover);
+            rowSp.Children().Append(p.mediaPlayBtn);
+            grid.Children().Append(rowSp);
+        } else {
+            wuxc::StackPanel ctrls;
+            ctrls.Orientation(wuxc::Orientation::Horizontal);
+            ctrls.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            ctrls.VerticalAlignment(wux::VerticalAlignment::Center);
+            p.mediaPrevBtn = makeCtrlBtn(L"\uE892", 0, nullptr, p.mediaPrevTapped, p.mediaPrevEntered, p.mediaPrevExited);
+            p.mediaPlayBtn = makeCtrlBtn(L"\uE768", 1, &p.mediaPlayGlyph, p.mediaPlayTapped, p.mediaPlayEntered, p.mediaPlayExited);
+            p.mediaNextBtn = makeCtrlBtn(L"\uE893", 2, nullptr, p.mediaNextTapped, p.mediaNextEntered, p.mediaNextExited);
+            ctrls.Children().Append(p.mediaPrevBtn);
+            ctrls.Children().Append(p.mediaPlayBtn);
+            ctrls.Children().Append(p.mediaNextBtn);
+            grid.Children().Append(ctrls);
+        }
+
+        pill.Child(grid);
+        p.mediaPillRightTapped = pill.RightTapped(
+            winrt::auto_revoke,
+            [anchor = winrt::make_weak(pill)](wf::IInspectable const&, wuxi::RightTappedRoutedEventArgs const& e) {
+                e.Handled(true);
+                if (auto el = anchor.get()) Try([&] { Studio::ShowDockContextMenu(el); });
+            });
+
+        panel.Children().Append(pill);
+        p.mediaPill = pill;
+    }
+
+    float pillH = std::min(38.0f, std::max(30.0f, g_size.dockHeight - 10.0f));
+    float pillX = contentRight + g_size.dividerLeft + 8.0f;
+    float pillY = p.top + (g_size.dockHeight - pillH) / 2.0f;
+    p.mediaPill.Width(pillW);
+    p.mediaPill.Height(pillH);
+    p.mediaPill.Margin({pillX, pillY, 0, 0});
+    if (p.mediaPill.Visibility() != Visibility::Visible)
+        p.mediaPill.Visibility(Visibility::Visible);
+
+    auto snap = DockMedia::GetSnapshot();
+    if (snap.rev != p.mediaAppliedRev) {
+        p.mediaAppliedRev = snap.rev;
+        if (p.mediaTitleTb) p.mediaTitleTb.Text(snap.title);
+        if (p.mediaArtistTb) {
+            p.mediaArtistTb.Text(snap.artist);
+            p.mediaArtistTb.Visibility(snap.artist.empty() ? Visibility::Collapsed : Visibility::Visible);
+        }
+        if (p.mediaPlayGlyph) {
+            p.mediaPlayGlyph.Text(snap.playing ? L"\uE769" : L"\uE768");
+        }
+    }
+    if (snap.coverVer != p.mediaAppliedCoverVer && p.mediaCoverImg && p.mediaFallbackGlyph) {
+        p.mediaAppliedCoverVer = snap.coverVer;
+        if (!snap.coverBytes.empty()) {
+            Try([&] {
+                winrt::Windows::Storage::Streams::InMemoryRandomAccessStream mem;
+                winrt::Windows::Storage::Streams::DataWriter writer(mem.GetOutputStreamAt(0));
+                writer.WriteBytes(winrt::array_view<uint8_t const>(
+                    snap.coverBytes.data(), snap.coverBytes.data() + snap.coverBytes.size()));
+                writer.StoreAsync().get();
+                writer.FlushAsync().get();
+                writer.DetachStream();
+                mem.Seek(0);
+                wuxm::Imaging::BitmapImage bmp;
+                bmp.DecodePixelWidth(48);
+                bmp.SetSource(mem);
+                p.mediaCoverImg.Source(bmp);
+                p.mediaCoverImg.Visibility(Visibility::Visible);
+                p.mediaFallbackGlyph.Visibility(Visibility::Collapsed);
+            });
+        } else {
+            p.mediaCoverImg.Source(nullptr);
+            p.mediaCoverImg.Visibility(Visibility::Collapsed);
+            p.mediaFallbackGlyph.Visibility(Visibility::Visible);
+        }
+    }
 }
 
 void HookTrayClock(wux::FrameworkElement const& trayGrid) {
@@ -16399,8 +17073,16 @@ void ApplyJsonOverrides() {
         s.tray = (Show)std::clamp(it->second, 0, 3);
     }
     if (auto it = g_overrides.find("clockStyle"); it != g_overrides.end()) {
-        s.clockStyle = (ClockStyle)std::clamp(it->second, 0, 2);
+        s.clockStyle = (ClockStyle)std::clamp(it->second, 0, 5);
     }
+    getBool("clockShowSeconds", s.clockShowSeconds);
+    getBool("clockShowWeekday", s.clockShowWeekday);
+    getInt("clockFontSize", 10, 18, s.clockFontSize);
+    getInt("clockFontWeight", 0, 2, s.clockFontWeight);
+    getBool("mediaEnabled", s.mediaEnabled);
+    getInt("mediaStyle", 0, 2, s.mediaStyle);
+    getInt("mediaMaxWidth", 120, 260, s.mediaMaxWidth);
+    getBool("mediaHideOnPause", s.mediaHideOnPause);
     getBool("trayDivider", s.trayDivider);
     getBool("showSettingsTrayIcon", s.showSettingsTrayIcon);
     getBool("trayHideLanguage", s.trayHideLanguage);
@@ -16453,6 +17135,14 @@ std::string SerializeCurrentSettings() {
        << "\"glassBlur\":" << s.glassBlur << ","
        << "\"tray\":" << (int)s.tray << ","
        << "\"clockStyle\":" << (int)s.clockStyle << ","
+       << "\"clockShowSeconds\":" << (s.clockShowSeconds ? "true" : "false") << ","
+       << "\"clockShowWeekday\":" << (s.clockShowWeekday ? "true" : "false") << ","
+       << "\"clockFontSize\":" << s.clockFontSize << ","
+       << "\"clockFontWeight\":" << s.clockFontWeight << ","
+       << "\"mediaEnabled\":" << (s.mediaEnabled ? "true" : "false") << ","
+       << "\"mediaStyle\":" << s.mediaStyle << ","
+       << "\"mediaMaxWidth\":" << s.mediaMaxWidth << ","
+       << "\"mediaHideOnPause\":" << (s.mediaHideOnPause ? "true" : "false") << ","
        << "\"trayDivider\":" << (s.trayDivider ? "true" : "false") << ","
        << "\"showSettingsTrayIcon\":" << (s.showSettingsTrayIcon ? "true" : "false") << ","
        << "\"trayHideLanguage\":" << (s.trayHideLanguage ? "true" : "false") << ","
@@ -16731,7 +17421,7 @@ void PipeServerLoop() {
 
                 std::string resp = "{\"ok\":true}";
                 if (req == "PING") {
-                    resp = "{\"ok\":true,\"version\":\"1.2.9-studio\"}";
+                    resp = "{\"ok\":true,\"version\":\"1.3.0-studio\"}";
                 } else if (req == "GET") {
                     resp = SerializeCurrentSettings();
                 } else if (req.rfind("PATCH ", 0) == 0) {
@@ -16799,6 +17489,7 @@ BOOL Wh_ModInit() {
 
     Studio::Start();
     LoadSettings();
+    DockMedia::Start();
     Menus::LoadMenuSettings();
     g_managingAutoHide = Wh_GetIntValue(UserValueName(L"managingAutoHide").c_str(), 0);
     g_autoHideBefore = Wh_GetIntValue(UserValueName(L"autoHideBefore").c_str(), 0);
@@ -16851,7 +17542,7 @@ void Wh_ModAfterInit() {
 // normal height and icon size.
 void Wh_ModBeforeUninit() {
     g_unloading = true;
-    if (Menus::g_host == Menus::Host::Explorer) Studio::Stop();
+    if (Menus::g_host == Menus::Host::Explorer) { DockMedia::Stop(); Studio::Stop(); }
     if (Menus::g_host != Menus::Host::Explorer) {
         Menus::UninitHost();
         return;
