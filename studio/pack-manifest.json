@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "packName": "MacOS Dock Studio Preset",
+  "mods": [
+    {
+      "id": "local@macos-style-dock",
+      "name": "MacOS Style Dock",
+      "category": "core",
+      "source": "local",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Основной док, интегрированный трей, часы и виджет SMTC-медиаплеера.",
+      "descEn": "Primary dock, integrated system tray, clock, and SMTC media widget."
+    },
+    {
+      "id": "win11-accent-border",
+      "name": "Windows 11 Accent Border",
+      "category": "window-manager",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": ["invisible-borders"],
+      "descRu": "Акцентный цвет на границе активного окна без окрашивания заголовка.",
+      "descEn": "Accent color on active window borders without tinting the titlebar."
+    },
+    {
+      "id": "invisible-borders",
+      "name": "Invisible Window Borders",
+      "category": "window-manager",
+      "source": "repo",
+      "defaultEnabled": false,
+      "conflictsWith": ["win11-accent-border"],
+      "descRu": "Скрывает рамки окон, сохраняя скруглённые углы (конфликтует с Accent Border).",
+      "descEn": "Hides window borders while keeping rounded corners (conflicts with Accent Border)."
+    },
+    {
+      "id": "macos-minimize-animation",
+      "name": "MacOS Minimize Animation",
+      "category": "window-manager",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Плавная анимация genie для сворачивания, открытия и закрытия окон.",
+      "descEn": "Smooth genie animation for window minimize, restore, open, and close."
+    },
+    {
+      "id": "windows-animations",
+      "name": "Windows Animations",
+      "category": "window-manager",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "settings": { "close.close_animation": 0, "window_switch.switch_animation": 1 },
+      "descRu": "Анимация переключения окон (закрытие отключено, чтобы не конфликтовать с genie).",
+      "descEn": "Window switch animations (close disabled to avoid double-hooking genie)."
+    },
+    {
+      "id": "mobile-open-animation",
+      "name": "Mobile Open Animation",
+      "category": "window-manager",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Раскрытие окон от курсора с заставкой иконки приложения.",
+      "descEn": "Zooms app windows open from the cursor with an icon splash panel."
+    },
+    {
+      "id": "dark-menus",
+      "name": "Dark Mode Context Menus",
+      "category": "context-explorer",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Тёмная тема для всех классических контекстных меню Win32.",
+      "descEn": "Forces dark mode on all classic Win32 context menus."
+    },
+    {
+      "id": "explorer-context-menu-classic",
+      "name": "Classic Context Menu",
+      "category": "context-explorer",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Всегда открывает классическое меню в Windows 11 без «Показать доп. параметры».",
+      "descEn": "Always shows the classic Win32 context menu in Windows 11."
+    },
+    {
+      "id": "explorer-details-better-file-sizes",
+      "name": "Better File Sizes",
+      "category": "context-explorer",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Читаемые размеры файлов (MB/GB) в таблице Проводника.",
+      "descEn": "Human-readable file sizes (MB/GB) in File Explorer details."
+    },
+    {
+      "id": "winui-context-menu-animation",
+      "name": "WinUI Context Menu Animation",
+      "category": "context-explorer",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Плавная анимация появления и закрытия меню в стиле WinUI.",
+      "descEn": "Smooth WinUI-style open and close animations for Win32 menus."
+    },
+    {
+      "id": "file-operation-styler",
+      "name": "File Operation Styler",
+      "category": "context-explorer",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Улучшенный диалог копирования и перемещения файлов с прогресс-баром.",
+      "descEn": "Styled file copy and move dialogs with current-file progress bar."
+    },
+    {
+      "id": "spotlight-launcher",
+      "name": "Spotlight Launcher",
+      "category": "quick-actions",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Плавающий поиск и запуск приложений по Alt+Space.",
+      "descEn": "Floating Alt+Space app launcher, file search, and calculator."
+    },
+    {
+      "id": "startpad",
+      "name": "StartPad",
+      "category": "quick-actions",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Полноэкранный лаунчер приложений в стиле macOS Launchpad.",
+      "descEn": "Fullscreen macOS Launchpad-style app launcher with pages and folders."
+    },
+    {
+      "id": "inline-language-switcher",
+      "name": "Inline Language Switcher",
+      "category": "quick-actions",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Индикатор раскладки прямо у текстового курсора.",
+      "descEn": "Shows the input language indicator directly at the text caret."
+    },
+    {
+      "id": "pointer-afterimage-motion-blur",
+      "name": "Pointer Motion Blur",
+      "category": "quick-actions",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Плавный след размытия движения за курсором мыши.",
+      "descEn": "Smooth afterimage motion blur trail behind the mouse pointer."
+    },
+    {
+      "id": "notepad-dark-mode",
+      "name": "Dark Mode for Notepad",
+      "category": "quick-actions",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Тёмная тема для классического Блокнота.",
+      "descEn": "Adds dark mode theme support to classic Notepad."
+    },
+    {
+      "id": "windhawk-ui-translator",
+      "name": "Windhawk UI Translator",
+      "category": "quick-actions",
+      "source": "repo",
+      "defaultEnabled": true,
+      "conflictsWith": [],
+      "descRu": "Перевод описаний, настроек и README прямо в интерфейсе Windhawk.",
+      "descEn": "Translates mod names, READMEs, and settings inside Windhawk UI."
+    }
+  ]
+}

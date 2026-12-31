@@ -1,4 +1,5 @@
 #include "resource.h"
 
-IDI_APP_ICON   ICON   "app.ico"
-IDR_HTML_INDEX RCDATA "../ui/index.html"
+IDI_APP_ICON      ICON   "app.ico"
+IDR_HTML_INDEX    RCDATA "../ui/index.html"
+IDR_PACK_MANIFEST RCDATA "../pack-manifest.json"

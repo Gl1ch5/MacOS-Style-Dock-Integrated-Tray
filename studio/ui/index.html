@@ -1316,6 +1316,193 @@ input[type="range"]::-webkit-slider-thumb:hover {
   align-items: center;
   gap: 8px;
 }
+
+/* One-Click Windhawk Mod Pack (Obsidian Mono) */
+.pack-section {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #222222;
+}
+.pack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.pack-head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.pack-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #F2F2F2;
+  letter-spacing: -0.01em;
+}
+.pack-sub {
+  font-size: 11px;
+  color: #8E8E8E;
+}
+.pack-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pack-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #2C2C2C;
+  background: #1A1A1A;
+  color: #E0E0E0;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+.pack-btn:hover:not(:disabled) {
+  background: #252525;
+  border-color: #3E3E3E;
+}
+.pack-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.pack-btn.primary {
+  background: #F2F2F2;
+  color: #0A0A0A;
+  border-color: #F2F2F2;
+  font-weight: 600;
+}
+.pack-btn.primary:hover:not(:disabled) {
+  background: #DCDCDC;
+  border-color: #DCDCDC;
+}
+.pack-group {
+  margin-bottom: 16px;
+}
+.pack-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7D7D7D;
+  margin-bottom: 8px;
+}
+.pack-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .pack-grid { grid-template-columns: 1fr; }
+}
+.pack-card {
+  background: #121212;
+  border: 1px solid #222222;
+  border-radius: 12px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.pack-card:hover {
+  border-color: #333333;
+  background: #161616;
+}
+.pack-card.is-missing {
+  border-style: dashed;
+}
+.pack-card.is-disabled {
+  opacity: 0.72;
+}
+.pack-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pack-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #F2F2F2;
+}
+.pack-badge {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #2E2E2E;
+  background: #1A1A1A;
+  color: #9A9A9A;
+  white-space: nowrap;
+}
+.pack-badge.enabled {
+  background: #F2F2F2;
+  color: #0A0A0A;
+  border-color: #F2F2F2;
+}
+.pack-badge.disabled {
+  background: #1A1A1A;
+  color: #B0B0B0;
+  border-color: #303030;
+}
+.pack-badge.missing {
+  background: #121212;
+  color: #777777;
+  border-color: #2A2A2A;
+  border-style: dashed;
+}
+.pack-card-desc {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #9A9A9A;
+  margin: 0;
+}
+.pack-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+.pack-meta {
+  font-size: 10.5px;
+  color: #6B6B6B;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.pack-conflict {
+  font-size: 10px;
+  color: #C8C8C8;
+  border: 1px solid #3A3A3A;
+  background: #1D1D1D;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.pack-action-btn {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid #2E2E2E;
+  background: #1A1A1A;
+  color: #E0E0E0;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.pack-action-btn:hover:not(:disabled) {
+  background: #262626;
+  border-color: #444444;
+}
+.pack-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 @keyframes cardFlash {
   0% { box-shadow: 0 0 0 2px rgba(242, 242, 242, 0.65); }
   100% { box-shadow: var(--edge-highlight); }
@@ -1382,7 +1569,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
           <line x1="7" y1="16" x2="17" y2="16"/>
         </svg>
         <span>MacOS Dock Studio</span>
-        <span class="brand-ver">1.3.3</span>
+        <span class="brand-ver">1.4.0</span>
       </div>
       <div class="conn-pill" id="connPill">
         <span class="conn-dot"></span>
@@ -3059,15 +3246,29 @@ if (isNative) {
       }
     } else if (msg.type === 'customIconsSaved') {
       setConnection(!!msg.connected, msg.connected ? (currentLang === 'en' ? 'Sync active' : 'Синхронизация активна') : (currentLang === 'en' ? 'Local config' : 'Локальный конфиг'));
+    } else if (msg.type === 'packStatus') {
+      handlePackStatus(msg);
+    } else if (msg.type === 'packActionDone') {
+      packBusy = false;
+      updatePackButtons();
+      if (msg.cancelled) {
+        showToast(currentLang === 'en' ? 'Elevation cancelled' : 'Операция отменена');
+      } else if (msg.ok) {
+        showToast(currentLang === 'en' ? 'Mod pack updated' : 'Пак модов обновлён');
+      } else {
+        showToast(currentLang === 'en' ? 'Completed with warnings' : 'Завершено с предупреждениями');
+      }
     }
   });
 
   postNative({ type: 'getSettings' });
   postNative({ type: 'getCustomIcons' });
   postNative({ type: 'getDockApps' });
+  postNative({ type: 'getPackStatus' });
 } else {
   syncControlsFromState();
   renderAppsGrid();
+  renderModPack();
   setConnection(false, 'Превью-режим');
 }
 
@@ -3150,11 +3351,213 @@ document.getElementById('modGlassToggle')?.addEventListener('change', e => {
   schedulePatch({ glassStyle: state.glassStyle });
 });
 
+// ---------- One-Click Windhawk Mod Pack ----------
+let packManifest = null;
+let packInstalledMap = {};
+let packCliAvailable = true;
+let packBusy = false;
+
+const PACK_CATEGORIES = [
+  { id: 'core', ru: 'Ядро', en: 'Core' },
+  { id: 'window-manager', ru: 'Менеджер окон', en: 'Window Manager' },
+  { id: 'context-explorer', ru: 'Меню и Проводник', en: 'Context Menu & Explorer' },
+  { id: 'quick-actions', ru: 'Быстрые действия', en: 'Quick Actions' }
+];
+
+function handlePackStatus(msg) {
+  if (msg.manifest && Array.isArray(msg.manifest.mods)) {
+    packManifest = msg.manifest;
+  }
+  packCliAvailable = msg.cliAvailable !== false;
+  packInstalledMap = {};
+  if (msg.installed && msg.installed.data && Array.isArray(msg.installed.data.mods)) {
+    msg.installed.data.mods.forEach(m => {
+      if (m && m.id) packInstalledMap[m.id] = m;
+    });
+  }
+  packBusy = false;
+  renderModPack();
+}
+
+function updatePackButtons() {
+  const refBtn = document.getElementById('btnPackRefresh');
+  const instBtn = document.getElementById('btnPackInstallAll');
+  if (refBtn) refBtn.disabled = packBusy;
+  if (instBtn) instBtn.disabled = packBusy || !packCliAvailable || !packManifest;
+  const titleEl = document.getElementById('packTitle');
+  if (titleEl) titleEl.textContent = currentLang === 'en' ? 'Windhawk Mod Pack' : 'Пак модов Windhawk';
+  const refLbl = document.getElementById('btnPackRefreshLabel');
+  if (refLbl) refLbl.textContent = currentLang === 'en' ? 'Refresh' : 'Обновить статус';
+  const instLbl = document.getElementById('btnPackInstallLabel');
+  if (instLbl) instLbl.textContent = packBusy
+    ? (currentLang === 'en' ? 'Applying...' : 'Применение...')
+    : (currentLang === 'en' ? 'Install All' : 'Установить всё');
+}
+
+function renderModPack() {
+  updatePackButtons();
+  const container = document.getElementById('modPackGroups');
+  const summaryEl = document.getElementById('packSummary');
+  if (!container) return;
+
+  if (!packManifest || !Array.isArray(packManifest.mods)) {
+    container.innerHTML = '';
+    if (summaryEl) {
+      summaryEl.textContent = currentLang === 'en'
+        ? (isNative ? 'Loading pack...' : 'Preview mode')
+        : (isNative ? 'Загрузка пака...' : 'Превью-режим');
+    }
+    return;
+  }
+
+  let enabledCount = 0;
+  let disabledCount = 0;
+  let missingCount = 0;
+  packManifest.mods.forEach(m => {
+    const inst = packInstalledMap[m.id];
+    if (!inst) missingCount++;
+    else if (inst.enabled) enabledCount++;
+    else disabledCount++;
+  });
+  if (summaryEl) {
+    summaryEl.textContent = currentLang === 'en'
+      ? `${enabledCount} active · ${disabledCount} off · ${missingCount} missing`
+      : `${enabledCount} активных · ${disabledCount} выкл · ${missingCount} не устан.`;
+  }
+
+  const escapeHtml = s => String(s || '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+
+  const html = PACK_CATEGORIES.map(cat => {
+    const items = packManifest.mods.filter(m => m.category === cat.id);
+    if (!items.length) return '';
+    const cards = items.map(m => {
+      const inst = packInstalledMap[m.id];
+      const status = !inst ? 'missing' : (inst.enabled ? 'enabled' : 'disabled');
+      const badgeText = status === 'enabled'
+        ? (currentLang === 'en' ? 'Active' : 'Активен')
+        : (status === 'disabled'
+            ? (currentLang === 'en' ? 'Off' : 'Отключён')
+            : (currentLang === 'en' ? 'Missing' : 'Не установлен'));
+      const desc = currentLang === 'en' ? m.descEn : m.descRu;
+      const ver = inst && inst.version ? `v${inst.version}` : (m.source === 'local' ? 'local' : 'repo');
+      const activeConflicts = (m.conflictsWith || []).filter(cid => {
+        const cm = packInstalledMap[cid];
+        return cm && cm.enabled;
+      });
+      const conflictTag = (m.conflictsWith && m.conflictsWith.length)
+        ? `<span class="pack-conflict">${escapeHtml(
+            activeConflicts.length
+              ? (currentLang === 'en' ? `Conflicts: ${activeConflicts.join(', ')}` : `Конфликт: ${activeConflicts.join(', ')}`)
+              : (currentLang === 'en' ? `Alt: ${m.conflictsWith.join(', ')}` : `Альт.: ${m.conflictsWith.join(', ')}`)
+          )}</span>`
+        : '';
+
+      let actionBtn = '';
+      if (status === 'enabled' && m.id !== 'local@macos-style-dock') {
+        actionBtn = `<button class="pack-action-btn" data-pack-toggle="${escapeHtml(m.id)}" data-pack-action="disable" ${packBusy ? 'disabled' : ''}>${currentLang === 'en' ? 'Disable' : 'Выключить'}</button>`;
+      } else if (status === 'disabled') {
+        actionBtn = `<button class="pack-action-btn" data-pack-toggle="${escapeHtml(m.id)}" data-pack-action="enable" ${packBusy ? 'disabled' : ''}>${currentLang === 'en' ? 'Enable' : 'Включить'}</button>`;
+      } else if (status === 'missing' && m.source === 'repo') {
+        actionBtn = `<button class="pack-action-btn" data-pack-install-one="${escapeHtml(m.id)}" ${packBusy ? 'disabled' : ''}>${currentLang === 'en' ? 'Install' : 'Установить'}</button>`;
+      }
+
+      return `
+        <div class="pack-card is-${status}">
+          <div class="pack-card-top">
+            <span class="pack-card-name">${escapeHtml(m.name)}</span>
+            <span class="pack-badge ${status}">${badgeText}</span>
+          </div>
+          <p class="pack-card-desc">${escapeHtml(desc)}</p>
+          <div class="pack-card-foot">
+            <span class="pack-meta">${escapeHtml(m.id)} · ${escapeHtml(ver)}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              ${conflictTag}
+              ${actionBtn}
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="pack-group">
+        <div class="pack-group-title">${escapeHtml(currentLang === 'en' ? cat.en : cat.ru)}</div>
+        <div class="pack-grid">${cards}</div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = html;
+
+  container.querySelectorAll('[data-pack-toggle]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!isNative || packBusy) return;
+      packBusy = true;
+      updatePackButtons();
+      postNative({
+        type: 'togglePackMod',
+        id: btn.dataset.packToggle,
+        action: btn.dataset.packAction
+      });
+    });
+  });
+
+  container.querySelectorAll('[data-pack-install-one]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!isNative || packBusy) return;
+      packBusy = true;
+      updatePackButtons();
+      postNative({
+        type: 'installModPack',
+        installIds: [btn.dataset.packInstallOne],
+        enableIds: [btn.dataset.packInstallOne],
+        disableIds: []
+      });
+    });
+  });
+}
+
+document.getElementById('btnPackRefresh')?.addEventListener('click', () => {
+  if (!isNative || packBusy) return;
+  const summaryEl = document.getElementById('packSummary');
+  if (summaryEl) summaryEl.textContent = currentLang === 'en' ? 'Refreshing...' : 'Обновление...';
+  postNative({ type: 'getPackStatus' });
+});
+
+document.getElementById('btnPackInstallAll')?.addEventListener('click', () => {
+  if (!isNative || !packManifest || packBusy) return;
+  const installIds = [];
+  const enableIds = [];
+  const disableIds = [];
+  packManifest.mods.forEach(m => {
+    const inst = packInstalledMap[m.id];
+    if (m.defaultEnabled) {
+      if (!inst && m.source === 'repo') installIds.push(m.id);
+      else if (inst && !inst.enabled) enableIds.push(m.id);
+    } else if (inst && inst.enabled) {
+      disableIds.push(m.id);
+    }
+  });
+  if (!installIds.length && !enableIds.length && !disableIds.length) {
+    showToast(currentLang === 'en' ? 'Preset already applied' : 'Пресет уже применён');
+    return;
+  }
+  packBusy = true;
+  updatePackButtons();
+  postNative({
+    type: 'installModPack',
+    installIds,
+    enableIds,
+    disableIds
+  });
+});
+
 // Hook syncModuleCards into syncControlsFromState
 const _origSyncControls = syncControlsFromState;
 syncControlsFromState = function() {
   _origSyncControls();
   syncModuleCards();
+  renderModPack();
 };
 
 // ---------- Full RU / EN Localization ----------
@@ -3408,6 +3811,7 @@ function applyLanguage(lang) {
     }
   }
   syncModuleCards();
+  renderModPack();
   if (typeof renderPreview === 'function') renderPreview();
   if (typeof renderAppsGrid === 'function') renderAppsGrid();
 }

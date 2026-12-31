@@ -23,6 +23,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 using Microsoft::WRL::Callback;
@@ -33,6 +34,9 @@ namespace {
 constexpr wchar_t kWindowClass[] = L"MacOSDockStudioWnd";
 constexpr wchar_t kMutexName[] = L"Local\\MacOSDockStudioSingleInstance";
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\MacOSDockIPC";
+constexpr wchar_t kWindhawkCli[] = L"C:\\Program Files\\Windhawk\\windhawk-cli.exe";
+constexpr char kStudioVersion[] = "1.4.0";
+constexpr UINT WM_PACK_MSG_READY = WM_APP + 10;
 constexpr int kDefaultW = 1040;
 constexpr int kDefaultH = 740;
 constexpr int kMinW = 840;
@@ -201,6 +205,161 @@ bool WriteBinaryFileAtomic(const std::wstring& path, const std::vector<uint8_t>&
         out.write(reinterpret_cast<const char*>(data.data()), (std::streamsize)data.size());
     }
     return MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+}
+
+std::string LoadEmbeddedPackManifest() {
+    wchar_t exePath[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+    PathRemoveFileSpecW(exePath);
+    std::wstring devManifest = std::wstring(exePath) + L"\\pack-manifest.json";
+    if (GetFileAttributesW(devManifest.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        std::string s = ReadTextFile(devManifest);
+        if (!s.empty()) return s;
+    }
+    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_PACK_MANIFEST), RT_RCDATA);
+    if (!res) return {};
+    HGLOBAL mem = LoadResource(nullptr, res);
+    if (!mem) return {};
+    DWORD sz = SizeofResource(nullptr, res);
+    const char* ptr = static_cast<const char*>(LockResource(mem));
+    return (ptr && sz > 0) ? std::string(ptr, sz) : std::string{};
+}
+
+void PostJsonFromAnyThread(std::string jsonUtf8) {
+    if (!g_hwnd || !IsWindow(g_hwnd)) return;
+    auto* heap = new std::string(std::move(jsonUtf8));
+    if (!PostMessageW(g_hwnd, WM_PACK_MSG_READY, 0, reinterpret_cast<LPARAM>(heap))) {
+        delete heap;
+    }
+}
+
+std::string RunWindhawkCliHidden(const std::wstring& args) {
+    if (GetFileAttributesW(kWindhawkCli) == INVALID_FILE_ATTRIBUTES) return {};
+    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+    HANDLE hRead = nullptr, hWrite = nullptr;
+    if (!CreatePipe(&hRead, &hWrite, &sa, 0)) return {};
+    SetHandleInformation(hRead, HANDLE_FLAG_INHERIT, 0);
+
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    si.hStdOutput = hWrite;
+    si.hStdError = hWrite;
+
+    PROCESS_INFORMATION pi{};
+    std::wstring cmdLine = L"\"" + std::wstring(kWindhawkCli) + L"\" " + args;
+    std::vector<wchar_t> cmdBuf(cmdLine.begin(), cmdLine.end());
+    cmdBuf.push_back(L'\0');
+
+    BOOL ok = CreateProcessW(
+        nullptr, cmdBuf.data(), nullptr, nullptr, TRUE,
+        CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+    CloseHandle(hWrite);
+
+    std::string out;
+    if (ok) {
+        char buf[4096];
+        DWORD readBytes = 0;
+        while (ReadFile(hRead, buf, sizeof(buf), &readBytes, nullptr) && readBytes > 0) {
+            out.append(buf, readBytes);
+        }
+        WaitForSingleObject(pi.hProcess, 15000);
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+    }
+    CloseHandle(hRead);
+    return out;
+}
+
+std::vector<std::string> ExtractJsonStringArray(const std::string& json, const std::string& key) {
+    std::vector<std::string> out;
+    std::string needle = "\"" + key + "\":";
+    size_t pos = json.find(needle);
+    if (pos == std::string::npos) return out;
+    pos += needle.size();
+    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' || json[pos] == '\r' || json[pos] == '\n')) ++pos;
+    if (pos >= json.size() || json[pos] != '[') return out;
+    ++pos;
+    while (pos < json.size()) {
+        while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' || json[pos] == '\r' || json[pos] == '\n' || json[pos] == ',')) ++pos;
+        if (pos >= json.size() || json[pos] == ']') break;
+        if (json[pos] != '"') break;
+        ++pos;
+        std::string item;
+        while (pos < json.size() && json[pos] != '"') {
+            if (json[pos] == '\\' && pos + 1 < json.size()) {
+                item.push_back(json[++pos]);
+            } else {
+                item.push_back(json[pos]);
+            }
+            ++pos;
+        }
+        if (pos < json.size() && json[pos] == '"') ++pos;
+        if (!item.empty()) out.push_back(std::move(item));
+    }
+    return out;
+}
+
+std::string SanitizeModId(const std::string& id) {
+    std::string out;
+    for (unsigned char c : id) {
+        if (std::isalnum(c) || c == '-' || c == '_' || c == '@' || c == '.') out.push_back((char)c);
+    }
+    return out;
+}
+
+std::string BuildPackStatusJson() {
+    std::string manifest = LoadEmbeddedPackManifest();
+    if (manifest.empty()) manifest = "{}";
+    std::string cliOut = RunWindhawkCliHidden(L"mod list --json");
+    bool cliOk = !cliOut.empty() && cliOut.find("\"mods\"") != std::string::npos;
+    std::string installedJson = "[]";
+    if (cliOk) {
+        // Extract raw array or pass full JSON safely inside installed field
+        installedJson = cliOut;
+    }
+    return std::string("{\"type\":\"packStatus\",\"version\":\"") + kStudioVersion +
+           "\",\"cliAvailable\":" + (GetFileAttributesW(kWindhawkCli) != INVALID_FILE_ATTRIBUTES ? "true" : "false") +
+           ",\"manifest\":" + manifest +
+           ",\"installed\":" + (cliOk ? installedJson : "null") + "}";
+}
+
+void RunElevatedScriptAndRefresh(const std::string& psScript, const std::string& actionLabel) {
+    std::thread([psScript, actionLabel]() {
+        wchar_t tempDir[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, tempDir);
+        wchar_t scriptPath[MAX_PATH]{};
+        swprintf_s(scriptPath, L"%smacos-dock-pack-%lu.ps1", tempDir, (unsigned long)GetTickCount64());
+        // Write UTF-8 script
+        std::string fullScript = "$ErrorActionPreference = 'Continue'\r\n" + psScript + "\r\n";
+        WriteTextFileAtomic(scriptPath, fullScript);
+
+        std::wstring params = L"-NoProfile -ExecutionPolicy Bypass -File \"" + std::wstring(scriptPath) + L"\"";
+        SHELLEXECUTEINFOW sei{};
+        sei.cbSize = sizeof(sei);
+        sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+        sei.hwnd = g_hwnd;
+        sei.lpVerb = L"runas";
+        sei.lpFile = L"powershell.exe";
+        sei.lpParameters = params.c_str();
+        sei.nShow = SW_HIDE;
+
+        bool launched = ShellExecuteExW(&sei) != FALSE;
+        DWORD exitCode = 1;
+        if (launched && sei.hProcess) {
+            WaitForSingleObject(sei.hProcess, 180000);
+            GetExitCodeProcess(sei.hProcess, &exitCode);
+            CloseHandle(sei.hProcess);
+        }
+        DeleteFileW(scriptPath);
+
+        std::string doneMsg = std::string("{\"type\":\"packActionDone\",\"action\":\"") + JsonEscape(actionLabel) +
+                              "\",\"ok\":" + ((launched && exitCode == 0) ? "true" : "false") +
+                              ",\"cancelled\":" + (!launched ? "true" : "false") + "}";
+        PostJsonFromAnyThread(std::move(doneMsg));
+        PostJsonFromAnyThread(BuildPackStatusJson());
+    }).detach();
 }
 
 std::string LoadEmbeddedHtml() {
@@ -784,6 +943,53 @@ void HandleBridgeMessage(const std::string& rawJson) {
         PostJsonToWeb(std::string("{\"type\":\"customIconsSaved\",\"connected\":") + (live ? "true" : "false") + "}");
         return;
     }
+
+    if (type == "getPackStatus") {
+        std::thread([]() {
+            PostJsonFromAnyThread(BuildPackStatusJson());
+        }).detach();
+        return;
+    }
+
+    if (type == "togglePackMod") {
+        std::string modId = SanitizeModId(ExtractJsonStringField(rawJson, "id"));
+        std::string action = ExtractJsonStringField(rawJson, "action"); // "enable" | "disable"
+        if (modId.empty() || (action != "enable" && action != "disable")) return;
+        std::string script = "$cli = 'C:\\Program Files\\Windhawk\\windhawk-cli.exe'\r\n";
+        script += "& $cli mod " + action + " '" + modId + "' --yes --quiet\r\n";
+        RunElevatedScriptAndRefresh(script, action + ":" + modId);
+        return;
+    }
+
+    if (type == "installModPack") {
+        auto enableIds = ExtractJsonStringArray(rawJson, "enableIds");
+        auto disableIds = ExtractJsonStringArray(rawJson, "disableIds");
+        auto installIds = ExtractJsonStringArray(rawJson, "installIds");
+        std::ostringstream ss;
+        ss << "$cli = 'C:\\Program Files\\Windhawk\\windhawk-cli.exe'\r\n";
+        for (const auto& rawId : installIds) {
+            std::string id = SanitizeModId(rawId);
+            if (!id.empty()) ss << "& $cli mod install '" << id << "' --yes --quiet\r\n";
+        }
+        for (const auto& rawId : disableIds) {
+            std::string id = SanitizeModId(rawId);
+            if (!id.empty()) ss << "& $cli mod disable '" << id << "' --yes --quiet\r\n";
+        }
+        for (const auto& rawId : enableIds) {
+            std::string id = SanitizeModId(rawId);
+            if (!id.empty()) ss << "& $cli mod enable '" << id << "' --yes --quiet\r\n";
+        }
+        // Apply preset conflict-safe setting for windows-animations if present
+        bool hasWa = false;
+        for (const auto& id : enableIds) if (id == "windows-animations") hasWa = true;
+        for (const auto& id : installIds) if (id == "windows-animations") hasWa = true;
+        if (hasWa) {
+            ss << "$wa = 'HKLM:\\SOFTWARE\\Windhawk\\Engine\\Mods\\windows-animations\\Settings'\r\n";
+            ss << "if (Test-Path $wa) { Set-ItemProperty -Path $wa -Name 'close.close_animation' -Value 0 -Type DWord -ErrorAction SilentlyContinue }\r\n";
+        }
+        RunElevatedScriptAndRefresh(ss.str(), "installPack");
+        return;
+    }
 }
 
 void ResizeWebView() {
@@ -876,6 +1082,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_SIZE:
             ResizeWebView();
             return 0;
+        case WM_PACK_MSG_READY: {
+            auto* payload = reinterpret_cast<std::string*>(lParam);
+            if (payload) {
+                PostJsonToWeb(*payload);
+                delete payload;
+            }
+            return 0;
+        }
         case WM_DESTROY:
             if (g_controller) {
                 g_controller->Close();
