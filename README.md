@@ -1,8 +1,9 @@
-# WinStudio (`v1.4.1`)
+# WinStudio (`v1.5.0`)
 
 Unified **Obsidian Mono** desktop studio and **One-Click Windhawk Mod Pack** for Windows 11, built around our enhanced fork of [MacOS Style Dock](https://windhawk.net/mods/macos-style-dock) (`local@macos-style-dock` `v1.3.2-studio`).
 
 - **WinStudio (`studio/`)** — lightweight native **C++20 Win32 + system WebView2** companion app (`dock-settings.exe`) styled in strictly monochrome **Obsidian Mono** (`0%` saturation). Uses **0 MB background RAM** (exits cleanly on close), syncs live with `explorer.exe` over Named Pipe (`\\.\pipe\MacOSDockIPC`), and includes full **RU / EN** localization.
+- **Per-Mod Sidebar Tabs & Live Settings Editor (`v1.5.0`)** — scrollable grouped left sidebar (`MacOS Style Dock`, `Mod Pack`, and all 16 curated `Mods`) with live status dots (bright = active, dim = off, outline = missing). Clicking any mod opens its dedicated human-friendly Obsidian Mono settings editor with localized RU/EN labels, toggles, sliders with units (`ms` / `px` / `%`), dropdowns, color pickers, an expandable **Advanced** section for extra keys, and atomic live apply via `windhawk-cli.exe mod settings set`.
 - **One-Click Windhawk Mod Pack (Module Hub)** — embedded `studio/pack-manifest.json` (`17` curated mods across Core, Window Manager, Context Menu & Explorer, and Quick Actions) with live status polling (`windhawk-cli.exe mod list --json`), conflict tags, per-mod Enable/Disable/Install buttons, and a single-UAC **"Установить всё" / "Install All"** action.
 - **Core Module: MacOS Style Dock (`local@macos-style-dock`)** — integrated Windows 11 system tray, **6 clock styles** (Stacked, Inline, Time Only, Mono Pill, Vertical Stack, Stock Windows) with seconds & typography, automatic native **WinRT SMTC Media Player (Now Playing)**, Liquid Glass refraction, and **256×256 custom app icon baker**.
 

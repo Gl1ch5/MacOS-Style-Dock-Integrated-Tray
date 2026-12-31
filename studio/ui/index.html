@@ -162,13 +162,84 @@ html, body {
 /* Sidebar */
 .sidebar {
   width: 224px;
-  padding: 12px;
+  padding: 12px 10px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
   background: var(--bg-canvas);
   border-right: 1px solid var(--border-subtle);
   flex-shrink: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 4px;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: #282828;
+  border-radius: 4px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: #3A3A3A;
+}
+
+.sidebar-group-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #666666;
+  padding: 12px 10px 5px;
+  user-select: none;
+}
+.sidebar-group-label:first-child {
+  padding-top: 2px;
+}
+
+.nav-mod-item {
+  height: 31px;
+  padding: 0 10px;
+  font-size: 12px;
+  gap: 9px;
+}
+.nav-mod-item span.mod-nav-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #484848;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.nav-status-dot.enabled {
+  background: #F2F2F2;
+  box-shadow: 0 0 0 2px rgba(242, 242, 242, 0.14);
+}
+.nav-status-dot.disabled {
+  background: #444444;
+}
+.nav-status-dot.missing {
+  background: transparent;
+  border: 1.5px solid #555555;
 }
 
 .nav-item {
@@ -1503,6 +1574,179 @@ input[type="range"]::-webkit-slider-thumb:hover {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Per-Mod Detail Settings View (Obsidian Mono) */
+.mod-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.mod-detail-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mod-detail-meta {
+  font-size: 11px;
+  color: #7D7D7D;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  margin-top: 3px;
+}
+.mod-detail-desc {
+  font-size: 12.5px;
+  color: #A0A0A0;
+  margin: 6px 0 0;
+  line-height: 1.45;
+  max-width: 640px;
+}
+.mod-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mod-settings-card {
+  background: #121212;
+  border: 1px solid #222222;
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.mod-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #1C1C1C;
+}
+.mod-setting-row:last-child {
+  border-bottom: none;
+}
+.mod-setting-info {
+  min-width: 0;
+  flex: 1;
+}
+.mod-setting-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #EDEDED;
+}
+.mod-setting-key {
+  font-size: 10.5px;
+  color: #666666;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  margin-top: 2px;
+}
+.mod-setting-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.mod-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mod-range-wrap input[type="range"] {
+  width: 140px;
+  accent-color: #F2F2F2;
+  cursor: pointer;
+}
+.mod-range-val {
+  min-width: 56px;
+  text-align: right;
+  font-size: 12px;
+  color: #D4D4D4;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.mod-select, .mod-input {
+  background: #1A1A1A;
+  border: 1px solid #2C2C2C;
+  border-radius: 8px;
+  color: #F2F2F2;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.mod-select:focus, .mod-input:focus {
+  border-color: #5A5A5A;
+  background: #202020;
+}
+.mod-input.num {
+  width: 88px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.mod-input.txt {
+  width: 190px;
+}
+.mod-color-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mod-color-wrap input[type="color"] {
+  width: 28px;
+  height: 26px;
+  border: 1px solid #303030;
+  border-radius: 6px;
+  background: #1A1A1A;
+  padding: 1px;
+  cursor: pointer;
+}
+.mod-color-wrap .mod-input {
+  width: 92px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.mod-adv-details {
+  background: #121212;
+  border: 1px solid #222222;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+.mod-adv-details summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 11px 16px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #B0B0B0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+.mod-adv-details summary::-webkit-details-marker { display: none; }
+.mod-adv-details summary:hover {
+  background: #181818;
+  color: #EDEDED;
+}
+.mod-adv-body {
+  border-top: 1px solid #1C1C1C;
+}
+.mod-empty-state {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #7D7D7D;
+}
+.mod-detail-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
 @keyframes cardFlash {
   0% { box-shadow: 0 0 0 2px rgba(242, 242, 242, 0.65); }
   100% { box-shadow: var(--edge-highlight); }
@@ -1569,7 +1813,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
           <line x1="7" y1="16" x2="17" y2="16"/>
         </svg>
         <span>WinStudio</span>
-        <span class="brand-ver">1.4.1</span>
+        <span class="brand-ver">1.5.0</span>
       </div>
       <div class="conn-pill" id="connPill">
         <span class="conn-dot"></span>
@@ -1599,31 +1843,39 @@ input[type="range"]::-webkit-slider-thumb:hover {
   <div class="shell">
     <!-- Sidebar -->
     <nav class="sidebar">
-      <button class="nav-item active" data-tab="geometry">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
-        <span>Геометрия</span>
-      </button>
-      <button class="nav-item" data-tab="glass">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-        <span>Стекло и цвет</span>
-      </button>
-      <button class="nav-item" data-tab="tray">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
-        <span>Трей и часы</span>
-      </button>
-      <button class="nav-item" data-tab="icons">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
-        <span>Иконки</span>
-        <span class="nav-badge" id="navIconsBadge">0</span>
-      </button>
-      <button class="nav-item" data-tab="tooltips">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-        <span>Подсказки и углы</span>
-      </button>
-      <button class="nav-item" data-tab="modules">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/></svg>
-        <span>Модули</span>
-      </button>
+      <div class="sidebar-scroll" id="sidebarScroll">
+        <div class="sidebar-group-label" data-sidebar-group="dock">MacOS Style Dock</div>
+        <button class="nav-item active" data-tab="geometry">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+          <span>Геометрия</span>
+        </button>
+        <button class="nav-item" data-tab="glass">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <span>Стекло и цвет</span>
+        </button>
+        <button class="nav-item" data-tab="tray">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+          <span>Трей и часы</span>
+        </button>
+        <button class="nav-item" data-tab="icons">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
+          <span>Иконки</span>
+          <span class="nav-badge" id="navIconsBadge">0</span>
+        </button>
+        <button class="nav-item" data-tab="tooltips">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          <span>Подсказки и углы</span>
+        </button>
+
+        <div class="sidebar-group-label" data-sidebar-group="pack">Пак модов</div>
+        <button class="nav-item" data-tab="modules">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/></svg>
+          <span>Модули</span>
+        </button>
+
+        <div class="sidebar-group-label" data-sidebar-group="mods">Моды</div>
+        <div id="sidebarModsList"></div>
+      </div>
 
       <div class="sidebar-footer">
         <div class="lang-toggle" id="langToggle" title="Язык интерфейса / Interface language">
@@ -2354,24 +2606,31 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 <button class="module-cfg-btn" data-open-mod="geometry">Геометрия →</button>
               </div>
             </div>
+          </div>
 
-            <div class="module-card is-slot">
-              <div class="module-top">
-                <span class="module-name">Менеджер окон</span>
-                <span class="module-state">Слот готов</span>
+          <div class="pack-section" id="modPackSection">
+            <div class="pack-head">
+              <div class="pack-head-left">
+                <h2 class="pack-title" id="packTitle">Пак модов Windhawk</h2>
+                <span class="pack-sub" id="packSummary">Загрузка статуса...</span>
               </div>
-              <p class="module-desc">Зарезервированный слот для будущего объединённого мода управления окнами и раскладками.</p>
-            </div>
-
-            <div class="module-card is-slot">
-              <div class="module-top">
-                <span class="module-name">Быстрые действия</span>
-                <span class="module-state">Слот готов</span>
+              <div class="pack-actions">
+                <button class="pack-btn" id="btnPackRefresh" type="button">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                  <span id="btnPackRefreshLabel">Обновить статус</span>
+                </button>
+                <button class="pack-btn primary" id="btnPackInstallAll" type="button">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>
+                  <span id="btnPackInstallLabel">Установить всё</span>
+                </button>
               </div>
-              <p class="module-desc">Зарезервированный слот под будущие утилиты (кастомные хоткеи, быстрый переключатель звука и т.д.).</p>
             </div>
+            <div id="modPackGroups"></div>
           </div>
         </section>
+
+        <!-- 7. PER-MOD DETAIL VIEW -->
+        <section class="section" id="tab-mod-detail"></section>
       </div>
     </main>
   </div>
@@ -3258,6 +3517,19 @@ if (isNative) {
       } else {
         showToast(currentLang === 'en' ? 'Completed with warnings' : 'Завершено с предупреждениями');
       }
+    } else if (msg.type === 'modSettings') {
+      handleModSettings(msg);
+    } else if (msg.type === 'modSettingsSaved') {
+      modSettingsSaving = false;
+      if (msg.cancelled) {
+        showToast(currentLang === 'en' ? 'Elevation cancelled' : 'Операция отменена');
+      } else if (msg.ok) {
+        showToast(currentLang === 'en' ? 'Settings applied' : 'Настройки применены');
+        modSettingsDirty = {};
+      } else {
+        showToast(currentLang === 'en' ? 'Failed to apply settings' : 'Не удалось применить настройки');
+      }
+      renderModDetail();
     }
   });
 
@@ -3377,6 +3649,424 @@ function handlePackStatus(msg) {
   }
   packBusy = false;
   renderModPack();
+  renderSidebarMods();
+  if (activeModDetailId) renderModDetail();
+}
+
+// ---------- Per-Mod Sidebar Tabs & Human-Friendly Settings Editor ----------
+let activeModDetailId = null;
+let modSettingsCache = {};
+let modSettingsLoading = false;
+let modSettingsSaving = false;
+let modSettingsDirty = {};
+
+const MOD_SETTING_META = {
+  // Known friendly labels, types, ranges, units, enums
+  'SpecialWindows': { ru: 'Специальные окна', en: 'Target special windows', type: 'toggle' },
+  'AdditionalEvents': { ru: 'Доп. события активации', en: 'Hook extra activation events', type: 'toggle' },
+  'AppMode': { ru: 'Режим темы меню', en: 'Menu theme mode', type: 'select', options: [['ForceDark','Dark / Тёмная'],['AllowDark','Allow Dark / Авто'],['ForceLight','Light / Светлая'],['Default','Default / По умолчанию']] },
+  'TranslucentFlyoutsFix': { ru: 'Фикс TranslucentFlyouts', en: 'TranslucentFlyouts fix', type: 'toggle' },
+  'overrideWithCtrl': { ru: 'Новое меню по Ctrl', en: 'Override with Ctrl', type: 'toggle' },
+  'calculateFolderSizes': { ru: 'Размер папок', en: 'Calculate folder sizes', type: 'select', options: [['disabled','Off / Выкл'],['everything','Everything'],['manual','Manual / Вручную']] },
+  'sortSizesMixFolders': { ru: 'Смешивать папки при сортировке', en: 'Mix folders when sorting', type: 'toggle' },
+  'disableKbOnlySizes': { ru: 'Единицы MB / GB вместо KB', en: 'Use MB / GB instead of KB', type: 'toggle' },
+  'useIecTerms': { ru: 'IEC-единицы (KiB / MiB)', en: 'IEC terms (KiB / MiB)', type: 'toggle' },
+  'showCurrentFileProgressBar': { ru: 'Прогресс текущего файла', en: 'Current file progress bar', type: 'toggle' },
+  'hideSmallControlButtons': { ru: 'Скрыть малые кнопки', en: 'Hide small control buttons', type: 'toggle' },
+  'hideTitleBarPercentage': { ru: 'Скрыть % в заголовке', en: 'Hide titlebar percentage', type: 'toggle' },
+  'customization.enabled': { ru: 'Своя тема диалога', en: 'Custom dialog theme', type: 'toggle' },
+  'customization.glassEffect': { ru: 'Эффект стекла', en: 'Glass effect', type: 'select', options: [['acrylic','Acrylic'],['mica','Mica'],['none','None / Нет']] },
+  'customization.glassTint': { ru: 'Оттенок стекла', en: 'Glass tint', type: 'color' },
+  'customization.glassTintStrength': { ru: 'Сила оттенка', en: 'Glass tint strength', type: 'range', min: 0, max: 100, unit: '%' },
+  'windowsSwitcher': { ru: 'Стандартный индикатор Win', en: 'Stock Windows switcher', type: 'select', options: [['hide','Hide / Скрыть'],['show','Show / Показать']] },
+  'orientation': { ru: 'Ориентация списка', en: 'Orientation', type: 'select', options: [['vertical','Vertical / Верт.'],['horizontal','Horizontal / Гориз.']] },
+  'placement': { ru: 'Позиция у курсора', en: 'Placement near caret', type: 'select', options: [['below','Below / Снизу'],['above','Above / Сверху']] },
+  'animation': { ru: 'Анимация', en: 'Animation style', type: 'select', options: [['slide','Slide / Сдвиг'],['fade','Fade / Затухание'],['none','None / Нет']] },
+  'theme': { ru: 'Тема оформления', en: 'Theme', type: 'select', options: [['system','System / Система'],['dark','Dark / Тёмная'],['light','Light / Светлая']] },
+  'accentColor': { ru: 'Акцентный цвет', en: 'Accent color', type: 'color' },
+  'duration_ms': { ru: 'Длительность', en: 'Duration', type: 'range', min: 80, max: 1200, step: 10, unit: 'ms' },
+  'unhide_duration_ms': { ru: 'Показ панели задач', en: 'Taskbar unhide duration', type: 'range', min: 80, max: 1200, step: 10, unit: 'ms' },
+  'open_animation': { ru: 'Анимация открытия', en: 'Open animation', type: 'toggle' },
+  'launch_animation': { ru: 'Анимация запуска', en: 'Launch animation', type: 'toggle' },
+  'close_animation': { ru: 'Анимация закрытия', en: 'Close animation', type: 'toggle' },
+  'hide_as_close': { ru: 'Скрытие как закрытие', en: 'Animate hide as close', type: 'toggle' },
+  'unhide_taskbar': { ru: 'Показывать панель задач', en: 'Unhide taskbar on minimize', type: 'toggle' },
+  'tile_count': { ru: 'Плиток сетки genie', en: 'Genie mesh tiles', type: 'range', min: 10, max: 80, unit: 'px' },
+  'close_direction': { ru: 'Направление закрытия', en: 'Close direction', type: 'select', options: [['up','Up / Вверх'],['down','Down / Вниз'],['center','Center / Центр']] },
+  'engine': { ru: 'Движок рендера', en: 'Render engine', type: 'select', options: [['modern','Modern'],['legacy','Legacy']] },
+  'minimize_restore.minimize_animation': { ru: 'Сворачивание', en: 'Minimize animation', type: 'toggle' },
+  'minimize_restore.restore_animation': { ru: 'Разворачивание', en: 'Restore animation', type: 'toggle' },
+  'minimize_restore.launch_animation': { ru: 'Запуск окна', en: 'Launch animation', type: 'toggle' },
+  'minimize_restore.effect_style': { ru: 'Эффект сворачивания', en: 'Minimize effect', type: 'select', options: [['genie','Genie'],['scale','Scale'],['fade','Fade']] },
+  'minimize_restore.duration_ms': { ru: 'Длительность сворачивания', en: 'Minimize duration', type: 'range', min: 100, max: 1000, step: 10, unit: 'ms' },
+  'minimize_restore.gpu_acceleration': { ru: 'Аппаратное ускорение GPU', en: 'GPU acceleration', type: 'toggle' },
+  'close.close_animation': { ru: 'Анимация закрытия (конфликт с genie)', en: 'Close animation (conflicts with genie)', type: 'toggle' },
+  'close.effect_style': { ru: 'Эффект закрытия', en: 'Close effect', type: 'select', options: [['thanos','Thanos'],['fade','Fade'],['scale','Scale'],['shatter','Shatter']] },
+  'close.duration_ms': { ru: 'Длительность закрытия', en: 'Close duration', type: 'range', min: 100, max: 1200, step: 10, unit: 'ms' },
+  'window_switch.switch_animation': { ru: 'Переключение окон', en: 'Window switch animation', type: 'toggle' },
+  'window_switch.duration_ms': { ru: 'Длительность переключения', en: 'Switch duration', type: 'range', min: 80, max: 800, step: 10, unit: 'ms' },
+  'splash': { ru: 'Заставка с иконкой', en: 'Icon splash overlay', type: 'toggle' },
+  'durationMs': { ru: 'Длительность анимации', en: 'Animation duration', type: 'range', min: 80, max: 800, step: 10, unit: 'ms' },
+  'startSize': { ru: 'Начальный размер', en: 'Start size', type: 'range', min: 32, max: 256, step: 4, unit: 'px' },
+  'origin': { ru: 'Точка старта', en: 'Zoom origin', type: 'select', options: [['cursor','Cursor / Курсор'],['center','Center / Центр']] },
+  'trailOpacity': { ru: 'Прозрачность следа', en: 'Trail opacity', type: 'range', min: 5, max: 100, unit: '%' },
+  'trailMs': { ru: 'Длина следа', en: 'Trail length', type: 'range', min: 5, max: 150, unit: 'ms' },
+  'drawSpeed': { ru: 'Скорость отрисовки', en: 'Draw speed', type: 'range', min: 1, max: 100, unit: '' },
+  'hideWhenFast': { ru: 'Скрывать при быстром движении', en: 'Hide when moving fast', type: 'toggle' },
+  'pauseInFullscreen': { ru: 'Пауза в полноэкранном режиме', en: 'Pause in fullscreen', type: 'toggle' },
+  'Appearance.Effect': { ru: 'Эффект фона', en: 'Backdrop effect', type: 'select', options: [['acrylic','Acrylic'],['mica','Mica'],['solid','Solid']] },
+  'Appearance.Color': { ru: 'Цветовая схема', en: 'Color theme', type: 'select', options: [['midnight','Midnight'],['dark','Dark'],['light','Light'],['system','System']] },
+  'Appearance.Opacity': { ru: 'Непрозрачность', en: 'Opacity', type: 'range', min: 20, max: 100, unit: '%' },
+  'Appearance.BlurAmount': { ru: 'Размытие', en: 'Blur amount', type: 'range', min: 0, max: 100, unit: '%' },
+  'Appearance.VerticalPosition': { ru: 'Позиция по вертикали', en: 'Vertical position', type: 'range', min: 5, max: 70, unit: '%' },
+  'Behavior.MaxResults': { ru: 'Макс. результатов', en: 'Max results', type: 'range', min: 3, max: 20, unit: '' },
+  'Behavior.DisableInFullscreen': { ru: 'Не открывать в играх / FS', en: 'Disable in fullscreen', type: 'toggle' },
+  'Shortcuts.Hotkey': { ru: 'Горячая клавиша', en: 'Launch hotkey', type: 'text' },
+  'Search.WebSearch': { ru: 'Веб-поиск', en: 'Web search', type: 'toggle' },
+  'Files.FilesEnabled': { ru: 'Поиск файлов', en: 'File search', type: 'toggle' },
+  'Calculator.CalculatorEnabled': { ru: 'Калькулятор', en: 'Calculator', type: 'toggle' },
+  'Sounds.SoundEnabled': { ru: 'Звуки интерфейса', en: 'UI sounds', type: 'toggle' },
+  'Sounds.SoundVolume': { ru: 'Громкость звуков', en: 'Sound volume', type: 'range', min: 0, max: 100, unit: '%' },
+  'behavior.triggerWinKey': { ru: 'Открывать по клавише Win', en: 'Open on Win key', type: 'toggle' },
+  'behavior.triggerStartButton': { ru: 'Открывать по кнопке Пуск', en: 'Open on Start button', type: 'toggle' },
+  'layout.gridColumns': { ru: 'Колонки сетки', en: 'Grid columns', type: 'range', min: 4, max: 12, unit: '' },
+  'layout.gridRows': { ru: 'Строки сетки', en: 'Grid rows', type: 'range', min: 3, max: 8, unit: '' },
+  'visuals.visualStyle': { ru: 'Визуальный стиль', en: 'Visual style', type: 'select', options: [['macos','macOS'],['windows','Windows'],['minimal','Minimal']] },
+  'visuals.backgroundDarkness': { ru: 'Затемнение фона', en: 'Background darkness', type: 'range', min: 0, max: 95, unit: '%' },
+  'visuals.blur': { ru: 'Размытие фона', en: 'Blur strength', type: 'select', options: [['low','Low'],['medium','Medium'],['high','High'],['none','None']] },
+  'visuals.animations': { ru: 'Анимации', en: 'Animations', type: 'toggle' },
+  'features.hideUninstallers': { ru: 'Скрыть деинсталляторы', en: 'Hide uninstallers', type: 'toggle' },
+  'features.showPowerButton': { ru: 'Кнопка питания', en: 'Show power button', type: 'toggle' },
+  'targetLang': { ru: 'Язык перевода', en: 'Target language', type: 'select', options: [['ru','Русский (ru)'],['en','English (en)'],['uk','Українська (uk)'],['de','Deutsch (de)'],['zh-CN','中文 (zh-CN)']] },
+  'shortcutToggle': { ru: 'Горячая клавиша', en: 'Toggle shortcut', type: 'text' },
+  'animationDuration': { ru: 'Длительность открытия', en: 'Open duration', type: 'range', min: 50, max: 800, step: 10, unit: 'ms' },
+  'fadeDuration': { ru: 'Длительность затухания', en: 'Fade duration', type: 'range', min: 10, max: 400, step: 5, unit: 'ms' },
+  'contextMenus.animationDuration': { ru: 'Контекстное меню (откр.)', en: 'Context menu duration', type: 'range', min: 50, max: 800, step: 10, unit: 'ms' },
+  'contextMenus.fadeDuration': { ru: 'Контекстное меню (fade)', en: 'Context menu fade', type: 'range', min: 10, max: 300, step: 5, unit: 'ms' },
+  'cornerRadius.enabled': { ru: 'Скругление углов', en: 'Custom corner radius', type: 'toggle' },
+  'cornerRadius.radius': { ru: 'Радиус углов', en: 'Corner radius', type: 'range', min: 0, max: 24, unit: 'px' },
+  'opacity': { ru: 'Непрозрачность', en: 'Opacity', type: 'range', min: 10, max: 100, unit: '%' },
+  'cornerRadius': { ru: 'Радиус углов', en: 'Corner radius', type: 'range', min: 0, max: 24, unit: 'px' },
+  'scale': { ru: 'Масштаб', en: 'Scale', type: 'range', min: 50, max: 200, unit: '%' },
+  'shadow': { ru: 'Тень', en: 'Shadow', type: 'toggle' },
+  'hoverDelayMs': { ru: 'Задержка наведения', en: 'Hover delay', type: 'range', min: 0, max: 1000, step: 10, unit: 'ms' }
+};
+
+function humanizeSettingKey(key) {
+  const leaf = String(key).split('.').pop();
+  return leaf
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function inferSettingMeta(key, val) {
+  if (MOD_SETTING_META[key]) return { ...MOD_SETTING_META[key], isPrimary: true };
+  const lower = key.toLowerCase();
+  const isStr = typeof val === 'string';
+  if (isStr && /^#[0-9a-f]{6}$/i.test(val)) {
+    return { ru: humanizeSettingKey(key), en: humanizeSettingKey(key), type: 'color', isPrimary: false };
+  }
+  if ((typeof val === 'number' && (val === 0 || val === 1)) &&
+      /(enable|disable|hide|show|shadow|bounce|gpu|random|sort|mix|use|allow|pause|learn|remember|override|click)/i.test(lower)) {
+    return { ru: humanizeSettingKey(key), en: humanizeSettingKey(key), type: 'toggle', isPrimary: false };
+  }
+  if (typeof val === 'number') {
+    if (/(duration|delay|timeout|interval|ms$|_ms)/i.test(lower)) {
+      return { ru: humanizeSettingKey(key), en: humanizeSettingKey(key), type: 'range', min: 0, max: Math.max(1000, val * 2), step: 5, unit: 'ms', isPrimary: false };
+    }
+    if (/(opacity|strength|percent|volume|darkness|blur)/i.test(lower)) {
+      return { ru: humanizeSettingKey(key), en: humanizeSettingKey(key), type: 'range', min: 0, max: 100, unit: '%', isPrimary: false };
+    }
+    if (/(radius|size|width|height|padding|gap|offset|spacing|thickness)/i.test(lower)) {
+      return { ru: humanizeSettingKey(key), en: humanizeSettingKey(key), type: 'num', unit: 'px', isPrimary: false };
+    }
+    return { ru: humanizeSettingKey(key), en: humanizeSettingKey(key), type: 'num', unit: '', isPrimary: false };
+  }
+  return { ru: humanizeSettingKey(key), en: humanizeSettingKey(key), type: 'text', isPrimary: false };
+}
+
+function renderSidebarMods() {
+  const list = document.getElementById('sidebarModsList');
+  if (!list) return;
+  const gDock = document.querySelector('[data-sidebar-group="dock"]');
+  const gPack = document.querySelector('[data-sidebar-group="pack"]');
+  const gMods = document.querySelector('[data-sidebar-group="mods"]');
+  if (gDock) gDock.textContent = 'MacOS Style Dock';
+  if (gPack) gPack.textContent = currentLang === 'en' ? 'Mod Pack' : 'Пак модов';
+  if (gMods) gMods.textContent = currentLang === 'en' ? 'Mods' : 'Моды';
+
+  if (!packManifest || !Array.isArray(packManifest.mods)) {
+    list.innerHTML = '';
+    return;
+  }
+  const escapeHtml = s => String(s || '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+
+  const items = packManifest.mods.filter(m => m.category !== 'core');
+  list.innerHTML = items.map(m => {
+    const inst = packInstalledMap[m.id];
+    const status = !inst ? 'missing' : (inst.enabled ? 'enabled' : 'disabled');
+    const active = activeModDetailId === m.id ? ' active' : '';
+    return `<button class="nav-item nav-mod-item${active}" data-mod-id="${escapeHtml(m.id)}" title="${escapeHtml(m.name)}">
+      <span class="nav-status-dot ${status}"></span>
+      <span class="mod-nav-name">${escapeHtml(m.name)}</span>
+    </button>`;
+  }).join('');
+
+  list.querySelectorAll('[data-mod-id]').forEach(btn => {
+    btn.addEventListener('click', () => openModDetailTab(btn.dataset.modId));
+  });
+}
+
+function openModDetailTab(modId) {
+  activeModDetailId = modId;
+  modSettingsDirty = {};
+  document.querySelectorAll('.nav-item').forEach(b => {
+    b.classList.toggle('active', b.dataset.modId === modId);
+  });
+  document.querySelectorAll('.section').forEach(s => {
+    s.classList.toggle('active', s.id === 'tab-mod-detail');
+  });
+  const inst = packInstalledMap[modId];
+  if (isNative && inst && !modSettingsCache[modId]) {
+    modSettingsLoading = true;
+    postNative({ type: 'getModSettings', id: modId });
+  }
+  renderModDetail();
+}
+
+// Clear activeModDetailId whenever user switches back to a built-in tab
+document.querySelectorAll('.nav-item[data-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeModDetailId = null;
+    document.querySelectorAll('.nav-mod-item').forEach(b => b.classList.remove('active'));
+  });
+});
+
+function handleModSettings(msg) {
+  modSettingsLoading = false;
+  if (msg.ok && msg.payload && msg.payload.data && msg.payload.data.settings) {
+    modSettingsCache[msg.id] = { ...msg.payload.data.settings };
+  } else {
+    modSettingsCache[msg.id] = modSettingsCache[msg.id] || {};
+  }
+  if (activeModDetailId === msg.id) renderModDetail();
+}
+
+function buildSettingRowHtml(key, val, escapeHtml) {
+  const meta = inferSettingMeta(key, val);
+  const label = currentLang === 'en' ? meta.en : meta.ru;
+  const kEsc = escapeHtml(key);
+  let ctrl = '';
+
+  if (meta.type === 'toggle') {
+    const checked = Number(val) === 1 || val === true || val === '1';
+    ctrl = `<label class="switch"><input type="checkbox" data-mod-key="${kEsc}" data-mod-type="toggle" ${checked ? 'checked' : ''}><span class="switch-track"></span></label>`;
+  } else if (meta.type === 'select' && Array.isArray(meta.options)) {
+    const opts = meta.options.map(([ov, ol]) => `<option value="${escapeHtml(ov)}" ${String(val) === String(ov) ? 'selected' : ''}>${escapeHtml(ol)}</option>`).join('');
+    ctrl = `<select class="mod-select" data-mod-key="${kEsc}" data-mod-type="select">${opts}</select>`;
+  } else if (meta.type === 'range') {
+    const num = Number(val) || 0;
+    const min = meta.min ?? 0;
+    const max = Math.max(meta.max ?? 100, num);
+    const step = meta.step ?? 1;
+    const unit = meta.unit || '';
+    ctrl = `<div class="mod-range-wrap">
+      <input type="range" min="${min}" max="${max}" step="${step}" value="${num}" data-mod-key="${kEsc}" data-mod-type="range" data-mod-unit="${escapeHtml(unit)}">
+      <span class="mod-range-val" data-mod-range-val="${kEsc}">${num}${unit}</span>
+    </div>`;
+  } else if (meta.type === 'color') {
+    const hex = /^#[0-9a-f]{6}$/i.test(String(val || '')) ? String(val) : '#333333';
+    ctrl = `<div class="mod-color-wrap">
+      <input type="color" value="${escapeHtml(hex)}" data-mod-color-picker="${kEsc}">
+      <input class="mod-input" type="text" value="${escapeHtml(val ?? '')}" data-mod-key="${kEsc}" data-mod-type="text">
+    </div>`;
+  } else if (meta.type === 'num') {
+    ctrl = `<input class="mod-input num" type="number" value="${escapeHtml(val ?? 0)}" data-mod-key="${kEsc}" data-mod-type="num">${meta.unit ? `<span class="pack-meta">${escapeHtml(meta.unit)}</span>` : ''}`;
+  } else {
+    ctrl = `<input class="mod-input txt" type="text" value="${escapeHtml(val ?? '')}" data-mod-key="${kEsc}" data-mod-type="text">`;
+  }
+
+  return `<div class="mod-setting-row">
+    <div class="mod-setting-info">
+      <div class="mod-setting-label">${escapeHtml(label)}</div>
+      <div class="mod-setting-key">${kEsc}</div>
+    </div>
+    <div class="mod-setting-ctrl">${ctrl}</div>
+  </div>`;
+}
+
+function renderModDetail() {
+  const sec = document.getElementById('tab-mod-detail');
+  if (!sec || !activeModDetailId || !packManifest) return;
+  const mod = packManifest.mods.find(m => m.id === activeModDetailId);
+  if (!mod) return;
+
+  const escapeHtml = s => String(s || '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+
+  const inst = packInstalledMap[mod.id];
+  const status = !inst ? 'missing' : (inst.enabled ? 'enabled' : 'disabled');
+  const badgeText = status === 'enabled'
+    ? (currentLang === 'en' ? 'Active' : 'Активен')
+    : (status === 'disabled'
+        ? (currentLang === 'en' ? 'Off' : 'Отключён')
+        : (currentLang === 'en' ? 'Missing' : 'Не установлен'));
+  const desc = currentLang === 'en' ? mod.descEn : mod.descRu;
+  const ver = inst && inst.version ? `v${inst.version}` : (mod.source === 'local' ? 'local' : 'repo');
+  const activeConflicts = (mod.conflictsWith || []).filter(cid => packInstalledMap[cid]?.enabled);
+  const conflictHtml = (mod.conflictsWith && mod.conflictsWith.length)
+    ? `<span class="pack-conflict">${escapeHtml(
+        activeConflicts.length
+          ? (currentLang === 'en' ? `Conflict: ${activeConflicts.join(', ')}` : `Конфликт: ${activeConflicts.join(', ')}`)
+          : (currentLang === 'en' ? `Alternative: ${mod.conflictsWith.join(', ')}` : `Альт.: ${mod.conflictsWith.join(', ')}`)
+      )}</span>` : '';
+
+  let actionBtn = '';
+  if (status === 'enabled') {
+    actionBtn = `<button class="pack-btn" id="btnModDetailToggle" data-action="disable">${currentLang === 'en' ? 'Disable' : 'Выключить'}</button>`;
+  } else if (status === 'disabled') {
+    actionBtn = `<button class="pack-btn primary" id="btnModDetailToggle" data-action="enable">${currentLang === 'en' ? 'Enable' : 'Включить'}</button>`;
+  } else if (mod.source === 'repo') {
+    actionBtn = `<button class="pack-btn primary" id="btnModDetailInstall">${currentLang === 'en' ? 'Install' : 'Установить'}</button>`;
+  }
+
+  const rawSettings = modSettingsCache[mod.id] || {};
+  const merged = { ...rawSettings, ...modSettingsDirty };
+  const keys = Object.keys(merged).filter(k => !/\[0\]/.test(k) || String(merged[k]).length > 0);
+  const primaryRows = [];
+  const advRows = [];
+  keys.forEach(k => {
+    const meta = inferSettingMeta(k, merged[k]);
+    const row = buildSettingRowHtml(k, merged[k], escapeHtml);
+    if (meta.isPrimary) primaryRows.push(row);
+    else advRows.push(row);
+  });
+
+  let bodyHtml = '';
+  if (!inst) {
+    bodyHtml = `<div class="mod-settings-card"><div class="mod-empty-state">${
+      currentLang === 'en' ? 'Install this mod to view and edit its settings.' : 'Установите мод, чтобы просматривать и изменять его настройки.'
+    }</div></div>`;
+  } else if (modSettingsLoading && !Object.keys(rawSettings).length) {
+    bodyHtml = `<div class="mod-settings-card"><div class="mod-empty-state">${
+      currentLang === 'en' ? 'Loading settings...' : 'Загрузка настроек...'
+    }</div></div>`;
+  } else if (!keys.length) {
+    bodyHtml = `<div class="mod-settings-card"><div class="mod-empty-state">${
+      currentLang === 'en' ? 'This mod uses default settings (no configurable keys).' : 'Этот мод работает с параметрами по умолчанию.'
+    }</div></div>`;
+  } else {
+    if (primaryRows.length) {
+      bodyHtml += `<div class="mod-settings-card">${primaryRows.join('')}</div>`;
+    }
+    if (advRows.length) {
+      if (!primaryRows.length) {
+        bodyHtml += `<div class="mod-settings-card">${advRows.join('')}</div>`;
+      } else {
+        bodyHtml += `<details class="mod-adv-details">
+          <summary><span>${currentLang === 'en' ? `Advanced (${advRows.length})` : `Дополнительно (${advRows.length})`}</span><span>▾</span></summary>
+          <div class="mod-adv-body">${advRows.join('')}</div>
+        </details>`;
+      }
+    }
+  }
+
+  const dirtyCount = Object.keys(modSettingsDirty).length;
+  const footHtml = inst && keys.length ? `
+    <div class="mod-detail-foot">
+      <button class="pack-btn" id="btnModDetailReload">${currentLang === 'en' ? 'Reload' : 'Обновить'}</button>
+      <button class="pack-btn primary" id="btnModDetailApply" ${modSettingsSaving ? 'disabled' : ''}>${
+        modSettingsSaving
+          ? (currentLang === 'en' ? 'Applying...' : 'Применение...')
+          : (currentLang === 'en'
+              ? `Apply${dirtyCount ? ` (${dirtyCount})` : ''}`
+              : `Применить${dirtyCount ? ` (${dirtyCount})` : ''}`)
+      }</button>
+    </div>` : '';
+
+  sec.innerHTML = `
+    <div class="mod-detail-head">
+      <div>
+        <div class="mod-detail-title-row">
+          <h1 class="section-title" style="margin:0;">${escapeHtml(mod.name)}</h1>
+          <span class="pack-badge ${status}">${badgeText}</span>
+          ${conflictHtml}
+        </div>
+        <div class="mod-detail-meta">${escapeHtml(mod.id)} · ${escapeHtml(ver)}</div>
+        <p class="mod-detail-desc">${escapeHtml(desc)}</p>
+      </div>
+      <div class="mod-detail-actions">${actionBtn}</div>
+    </div>
+    ${bodyHtml}
+    ${footHtml}`;
+
+  sec.querySelector('#btnModDetailToggle')?.addEventListener('click', e => {
+    if (!isNative || packBusy) return;
+    packBusy = true;
+    postNative({ type: 'togglePackMod', id: mod.id, action: e.currentTarget.dataset.action });
+    renderModDetail();
+  });
+
+  sec.querySelector('#btnModDetailInstall')?.addEventListener('click', () => {
+    if (!isNative || packBusy) return;
+    packBusy = true;
+    postNative({ type: 'installModPack', installIds: [mod.id], enableIds: [mod.id], disableIds: [] });
+    renderModDetail();
+  });
+
+  sec.querySelector('#btnModDetailReload')?.addEventListener('click', () => {
+    if (!isNative) return;
+    modSettingsDirty = {};
+    modSettingsLoading = true;
+    postNative({ type: 'getModSettings', id: mod.id });
+    renderModDetail();
+  });
+
+  sec.querySelector('#btnModDetailApply')?.addEventListener('click', () => {
+    if (!isNative || modSettingsSaving) return;
+    const payload = Object.keys(modSettingsDirty).length ? modSettingsDirty : merged;
+    if (!Object.keys(payload).length) return;
+    modSettingsSaving = true;
+    postNative({ type: 'saveModSettings', id: mod.id, settings: payload });
+    renderModDetail();
+  });
+
+  sec.querySelectorAll('[data-mod-key]').forEach(el => {
+    const key = el.dataset.modKey;
+    const typ = el.dataset.modType;
+    const handler = () => {
+      let v;
+      if (typ === 'toggle') v = el.checked ? 1 : 0;
+      else if (typ === 'range' || typ === 'num') v = Number(el.value);
+      else v = el.value;
+      modSettingsDirty[key] = v;
+      if (typ === 'range') {
+        const lbl = sec.querySelector(`[data-mod-range-val="${CSS.escape(key)}"]`);
+        if (lbl) lbl.textContent = `${v}${el.dataset.modUnit || ''}`;
+      }
+      const applyBtn = sec.querySelector('#btnModDetailApply');
+      if (applyBtn && !modSettingsSaving) {
+        const c = Object.keys(modSettingsDirty).length;
+        applyBtn.textContent = currentLang === 'en' ? `Apply (${c})` : `Применить (${c})`;
+      }
+    };
+    el.addEventListener(typ === 'range' || typ === 'text' ? 'input' : 'change', handler);
+  });
+
+  sec.querySelectorAll('[data-mod-color-picker]').forEach(picker => {
+    picker.addEventListener('input', () => {
+      const key = picker.dataset.modColorPicker;
+      const txt = sec.querySelector(`input[data-mod-key="${CSS.escape(key)}"]`);
+      if (txt) {
+        txt.value = picker.value;
+        modSettingsDirty[key] = picker.value;
+      }
+    });
+  });
 }
 
 function updatePackButtons() {
@@ -3812,6 +4502,8 @@ function applyLanguage(lang) {
   }
   syncModuleCards();
   renderModPack();
+  renderSidebarMods();
+  if (activeModDetailId) renderModDetail();
   if (typeof renderPreview === 'function') renderPreview();
   if (typeof renderAppsGrid === 'function') renderAppsGrid();
 }

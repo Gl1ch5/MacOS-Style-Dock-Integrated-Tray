@@ -35,7 +35,7 @@ constexpr wchar_t kWindowClass[] = L"MacOSDockStudioWnd";
 constexpr wchar_t kMutexName[] = L"Local\\MacOSDockStudioSingleInstance";
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\MacOSDockIPC";
 constexpr wchar_t kWindhawkCli[] = L"C:\\Program Files\\Windhawk\\windhawk-cli.exe";
-constexpr char kStudioVersion[] = "1.4.1";
+constexpr char kStudioVersion[] = "1.5.0";
 constexpr UINT WM_PACK_MSG_READY = WM_APP + 10;
 constexpr int kDefaultW = 1040;
 constexpr int kDefaultH = 740;
@@ -947,6 +947,135 @@ void HandleBridgeMessage(const std::string& rawJson) {
     if (type == "getPackStatus") {
         std::thread([]() {
             PostJsonFromAnyThread(BuildPackStatusJson());
+        }).detach();
+        return;
+    }
+
+    if (type == "getModSettings") {
+        std::string modId = SanitizeModId(ExtractJsonStringField(rawJson, "id"));
+        if (modId.empty()) return;
+        std::thread([modId]() {
+            std::wstring wId = Utf8ToWide(modId);
+            std::string cliOut = RunWindhawkCliHidden(L"mod settings get \"" + wId + L"\" --json");
+            bool ok = !cliOut.empty() && cliOut.find("\"success\":true") != std::string::npos;
+            std::string msg = "{\"type\":\"modSettings\",\"id\":\"" + JsonEscape(modId) +
+                              "\",\"ok\":" + (ok ? "true" : "false") +
+                              ",\"payload\":" + (ok ? cliOut : "null") + "}";
+            PostJsonFromAnyThread(std::move(msg));
+        }).detach();
+        return;
+    }
+
+    if (type == "saveModSettings") {
+        std::string modId = SanitizeModId(ExtractJsonStringField(rawJson, "id"));
+        std::string settingsObj = ExtractJsonSubObject(rawJson, "settings");
+        if (modId.empty() || settingsObj.empty()) return;
+
+        // Parse flat JSON object into vector of (key, valueStr) pairs safely
+        std::vector<std::pair<std::string, std::string>> pairs;
+        size_t i = 0;
+        if (settingsObj[i] == '{') ++i;
+        while (i < settingsObj.size()) {
+            while (i < settingsObj.size() && (settingsObj[i] == ' ' || settingsObj[i] == '\t' || settingsObj[i] == '\r' || settingsObj[i] == '\n' || settingsObj[i] == ',')) ++i;
+            if (i >= settingsObj.size() || settingsObj[i] == '}') break;
+            if (settingsObj[i] != '"') break;
+            ++i;
+            std::string key;
+            while (i < settingsObj.size() && settingsObj[i] != '"') {
+                if (settingsObj[i] == '\\' && i + 1 < settingsObj.size()) key.push_back(settingsObj[++i]);
+                else key.push_back(settingsObj[i]);
+                ++i;
+            }
+            if (i < settingsObj.size()) ++i; // closing quote
+            while (i < settingsObj.size() && (settingsObj[i] == ' ' || settingsObj[i] == '\t' || settingsObj[i] == ':')) ++i;
+            if (i >= settingsObj.size()) break;
+            std::string val;
+            if (settingsObj[i] == '"') {
+                ++i;
+                while (i < settingsObj.size() && settingsObj[i] != '"') {
+                    if (settingsObj[i] == '\\' && i + 1 < settingsObj.size()) {
+                        char nx = settingsObj[++i];
+                        if (nx == 'n') val.push_back('\n');
+                        else if (nx == 'r') val.push_back('\r');
+                        else if (nx == 't') val.push_back('\t');
+                        else val.push_back(nx);
+                    } else {
+                        val.push_back(settingsObj[i]);
+                    }
+                    ++i;
+                }
+                if (i < settingsObj.size()) ++i;
+            } else {
+                while (i < settingsObj.size() && settingsObj[i] != ',' && settingsObj[i] != '}') {
+                    char c = settingsObj[i++];
+                    if (c != ' ' && c != '\t' && c != '\r' && c != '\n') val.push_back(c);
+                }
+                if (val == "true") val = "1";
+                else if (val == "false") val = "0";
+            }
+            if (!key.empty()) pairs.emplace_back(std::move(key), std::move(val));
+        }
+
+        if (pairs.empty()) return;
+
+        auto psQuote = [](const std::string& s) {
+            std::string out = "'";
+            for (char c : s) {
+                if (c == '\'') out += "''";
+                else if (c == '\r' || c == '\n') continue;
+                else out.push_back(c);
+            }
+            out += "'";
+            return out;
+        };
+
+        std::ostringstream ss;
+        ss << "$cli = 'C:\\Program Files\\Windhawk\\windhawk-cli.exe'\r\n";
+        ss << "$argsList = @('mod','settings','set'," << psQuote(modId);
+        for (const auto& kv : pairs) {
+            ss << "," << psQuote(kv.first + "=" + kv.second);
+        }
+        ss << ",'--yes','--quiet')\r\n";
+        ss << "& $cli @argsList\r\n";
+        std::string psScript = ss.str();
+
+        std::thread([psScript, modId]() {
+            wchar_t tempDir[MAX_PATH]{};
+            GetTempPathW(MAX_PATH, tempDir);
+            wchar_t scriptPath[MAX_PATH]{};
+            swprintf_s(scriptPath, L"%smacos-dock-settings-%lu.ps1", tempDir, (unsigned long)GetTickCount64());
+            std::string fullScript = "$ErrorActionPreference = 'Continue'\r\n" + psScript + "\r\n";
+            WriteTextFileAtomic(scriptPath, fullScript);
+
+            std::wstring params = L"-NoProfile -ExecutionPolicy Bypass -File \"" + std::wstring(scriptPath) + L"\"";
+            SHELLEXECUTEINFOW sei{};
+            sei.cbSize = sizeof(sei);
+            sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+            sei.hwnd = g_hwnd;
+            sei.lpVerb = L"runas";
+            sei.lpFile = L"powershell.exe";
+            sei.lpParameters = params.c_str();
+            sei.nShow = SW_HIDE;
+
+            bool launched = ShellExecuteExW(&sei) != FALSE;
+            DWORD exitCode = 1;
+            if (launched && sei.hProcess) {
+                WaitForSingleObject(sei.hProcess, 60000);
+                GetExitCodeProcess(sei.hProcess, &exitCode);
+                CloseHandle(sei.hProcess);
+            }
+            DeleteFileW(scriptPath);
+
+            PostJsonFromAnyThread(std::string("{\"type\":\"modSettingsSaved\",\"id\":\"") + JsonEscape(modId) +
+                                  "\",\"ok\":" + ((launched && exitCode == 0) ? "true" : "false") +
+                                  ",\"cancelled\":" + (!launched ? "true" : "false") + "}");
+
+            std::wstring wId = Utf8ToWide(modId);
+            std::string cliOut = RunWindhawkCliHidden(L"mod settings get \"" + wId + L"\" --json");
+            bool ok = !cliOut.empty() && cliOut.find("\"success\":true") != std::string::npos;
+            PostJsonFromAnyThread("{\"type\":\"modSettings\",\"id\":\"" + JsonEscape(modId) +
+                                  "\",\"ok\":" + (ok ? "true" : "false") +
+                                  ",\"payload\":" + (ok ? cliOut : "null") + "}");
         }).detach();
         return;
     }
