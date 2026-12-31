@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "packName": "MacOS Dock Studio Preset",
+  "packName": "WinStudio Preset",
   "mods": [
     {
       "id": "local@macos-style-dock",

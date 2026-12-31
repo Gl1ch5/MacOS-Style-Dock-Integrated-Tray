@@ -35,7 +35,7 @@ constexpr wchar_t kWindowClass[] = L"MacOSDockStudioWnd";
 constexpr wchar_t kMutexName[] = L"Local\\MacOSDockStudioSingleInstance";
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\MacOSDockIPC";
 constexpr wchar_t kWindhawkCli[] = L"C:\\Program Files\\Windhawk\\windhawk-cli.exe";
-constexpr char kStudioVersion[] = "1.4.0";
+constexpr char kStudioVersion[] = "1.4.1";
 constexpr UINT WM_PACK_MSG_READY = WM_APP + 10;
 constexpr int kDefaultW = 1040;
 constexpr int kDefaultH = 740;
@@ -1143,7 +1143,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow) {
     int y = (screenH - kDefaultH) / 2;
 
     g_hwnd = CreateWindowExW(
-        0, kWindowClass, L"MacOS Dock Studio",
+        0, kWindowClass, L"WinStudio",
         WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
         x, y, kDefaultW, kDefaultH,
         nullptr, nullptr, hInst, nullptr);
